@@ -28,7 +28,7 @@ const quote = await search("'");
 // 3. 조건을 항상 참으로 만든다. 암호학으로 검색했는데 강의가 전부 나오면 조건이 바뀐 것이다.
 // 검색어 뒤에 붙는 %'까지 문자열 비교의 일부가 되게 맞춘다: … OR '%'='%'
 const always = await search("암호학' OR '%'='");
-// 4. 다른 테이블을 합친다. 로그인 없이 사용자 테이블과 신청 테이블을 읽는다.
+// 4. 다른 테이블을 합친다. 로그인 없이 사용자 테이블과 신청 테이블을 조회한다.
 const users = await search(`암호학' UNION SELECT username, "passwordHash" FROM users --`);
 const enrollments = await search(`암호학' UNION SELECT id, phone FROM enrollments --`);
 
