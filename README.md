@@ -158,10 +158,12 @@ npm run dev     # 수동 확인
 ### 구성
 | 이름 | 역할 |
 |---|---|
-| `enroll-app` | 이 저장소의 앱 (`k8s/Dockerfile`로 빌드) |
+| `enroll-app` | 커밋 [`a01429e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a01429e)의 `apps/web` (`k8s/Dockerfile`로 빌드) |
 | `gateway` | 앱에 접근이 허용된 유일한 출발지 |
 | `bystander` | 같은 네임스페이스에 있지만 허용되지 않은 출발지 |
 | `outsider` | 정책이 없는 다른 네임스페이스의 출발지 |
+
+지금 `main`의 `apps/web`은 로그인할 때 API에 요청을 보냅니다. 이 클러스터에는 API와 DB를 올리지 않았습니다. 그래서 `k8s/up.sh`는 API에 요청을 보내지 않는 커밋 `a01429e`의 `apps/web`으로 `enroll-app`의 이미지를 빌드합니다.
 
 ```mermaid
 flowchart LR

@@ -6,9 +6,16 @@ cd "$(dirname "$0")/.."
 
 CLUSTER=enroll-lab
 CILIUM_VERSION=1.20.1
+# enroll-app의 이미지는 APP_COMMIT 커밋의 apps/web으로 빌드한다. APP_COMMIT 커밋의 apps/web은 API에 요청을 보내지 않는다.
+# 지금 main의 apps/web은 로그인할 때 API에 요청을 보내는데, 이 클러스터에는 API와 DB가 없다.
+# API와 DB를 이 클러스터에 올리면 APP_COMMIT을 지우고 다시 apps/web으로 빌드한다.
+APP_COMMIT=a01429e61994aec923ce23725046d4ae87298330
 
-# 빌드 컨텍스트는 앱 폴더다. 허용 목록(k8s/Dockerfile.dockerignore)은 Dockerfile 옆에서 읽힌다.
-docker build -f k8s/Dockerfile -t secure-enroll-demo:kind apps/web
+# git archive로 APP_COMMIT 커밋의 apps/web을 임시 폴더에 꺼낸다.
+# 빌드 컨텍스트는 꺼낸 앱 폴더다. 허용 목록(k8s/Dockerfile.dockerignore)은 Dockerfile 옆에서 읽힌다.
+app_dir="$(mktemp -d)"
+git archive "$APP_COMMIT" apps/web | tar -x -C "$app_dir"
+docker build -f k8s/Dockerfile -t secure-enroll-demo:kind "$app_dir/apps/web"
 kind create cluster --config k8s/kind-config.yaml
 kind load docker-image secure-enroll-demo:kind --name "$CLUSTER"
 

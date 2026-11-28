@@ -139,6 +139,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # actions/checkout은 기본으로 마지막 커밋 하나만 내려받는다. k8s/up.sh는 git archive로 APP_COMMIT 커밋의 apps/web을 꺼낸다.
+          # 러너에 APP_COMMIT 커밋이 있어야 하므로, fetch-depth: 0으로 저장소의 모든 커밋을 내려받는다.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
