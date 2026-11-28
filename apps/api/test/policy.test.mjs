@@ -13,54 +13,54 @@ const others = { ownerId: 'u2', instructorId: 'i2' };
 
 const cases = [
   // [설명, 주체, 행위, 리소스, 기대값]
-  ['비로그인 → 신청 조회', null, 'enrollment:read', mine, false],
-  ['비로그인 → 관리자', null, 'admin:read', undefined, false],
-  ['student → 본인 신청', student, 'enrollment:read', mine, true],
-  ['student → 타인 신청', student, 'enrollment:read', others, false],
-  ['student → 리소스 없음', student, 'enrollment:read', undefined, false],
-  ['student → 관리자', student, 'admin:read', undefined, false],
-  ['instructor → 자기 강의 신청', instructor, 'enrollment:read', mine, true],
-  ['instructor → 타 강사 강의 신청', instructor, 'enrollment:read', others, false],
-  ['instructor → 리소스 없음', instructor, 'enrollment:read', undefined, false],
-  ['instructor → 관리자', instructor, 'admin:read', undefined, false],
-  ['admin → 본인과 무관한 신청', admin, 'enrollment:read', others, true],
-  ['admin → 리소스 없이 신청 조회', admin, 'enrollment:read', undefined, true],
-  ['admin → 관리자', admin, 'admin:read', undefined, true],
-  ['알 수 없는 역할', { id: 'x', role: 'guest' }, 'enrollment:read', mine, false],
-  ['알 수 없는 행위', admin, 'enrollment:delete', mine, false],
-  ['id가 소유자·강사와 다른 student가 강사 id만 일치', { id: 'i1', role: 'student' }, 'enrollment:read', mine, false],
+  ['can()은 비로그인 요청의 신청 조회를 거부함', null, 'enrollment:read', mine, false],
+  ['can()은 비로그인 요청의 전체 신청 목록 조회를 거부함', null, 'admin:read', undefined, false],
+  ['can()은 student가 본인의 신청을 조회하는 것을 허용함', student, 'enrollment:read', mine, true],
+  ['can()은 student가 다른 사용자의 신청을 조회하는 것을 거부함', student, 'enrollment:read', others, false],
+  ['can()은 리소스 없이 온 student의 신청 조회를 거부함', student, 'enrollment:read', undefined, false],
+  ['can()은 student가 전체 신청 목록을 조회하는 것을 거부함', student, 'admin:read', undefined, false],
+  ['can()은 instructor가 담당 강의의 신청을 조회하는 것을 허용함', instructor, 'enrollment:read', mine, true],
+  ['can()은 instructor가 다른 강사가 담당하는 강의의 신청을 조회하는 것을 거부함', instructor, 'enrollment:read', others, false],
+  ['can()은 리소스 없이 온 instructor의 신청 조회를 거부함', instructor, 'enrollment:read', undefined, false],
+  ['can()은 instructor가 전체 신청 목록을 조회하는 것을 거부함', instructor, 'admin:read', undefined, false],
+  ['can()은 admin이 다른 사용자의 신청을 조회하는 것을 허용함', admin, 'enrollment:read', others, true],
+  ['can()은 리소스 없이 온 admin의 신청 조회를 허용함', admin, 'enrollment:read', undefined, true],
+  ['can()은 admin이 전체 신청 목록을 조회하는 것을 허용함', admin, 'admin:read', undefined, true],
+  ['can()은 알 수 없는 역할(guest)의 신청 조회를 거부함', { id: 'x', role: 'guest' }, 'enrollment:read', mine, false],
+  ['can()은 알 수 없는 행위(enrollment:delete)를 admin에게도 거부함', admin, 'enrollment:delete', mine, false],
+  ['can()은 id가 강의의 instructorId와 같은 student의 신청 조회를 거부함', { id: 'i1', role: 'student' }, 'enrollment:read', mine, false],
   // API에 새로 생긴 행위
-  ['비로그인 → 신청 목록', null, 'enrollment:list', undefined, false],
-  ['student → 신청 목록(범위는 enrollmentScope가 정함)', student, 'enrollment:list', undefined, true],
-  ['알 수 없는 역할 → 신청 목록', { id: 'x', role: 'guest' }, 'enrollment:list', undefined, false],
-  ['student → 자기 정보', student, 'self:read', undefined, true],
-  ['비로그인 → 자기 정보', null, 'self:read', undefined, false],
+  ['can()은 비로그인 요청의 신청 목록 조회를 거부함', null, 'enrollment:list', undefined, false],
+  ['can()은 student의 신청 목록 조회를 허용함(목록의 범위는 enrollmentScope가 정함)', student, 'enrollment:list', undefined, true],
+  ['can()은 알 수 없는 역할(guest)의 신청 목록 조회를 거부함', { id: 'x', role: 'guest' }, 'enrollment:list', undefined, false],
+  ['can()은 student의 본인 정보 조회를 허용함', student, 'self:read', undefined, true],
+  ['can()은 비로그인 요청의 본인 정보 조회를 거부함', null, 'self:read', undefined, false],
   // 수강생 명단. 대상은 강의이고 담당 강사만 채운다.
-  ['비로그인 → 명단', null, 'roster:read', { instructorId: 'i1' }, false],
-  ['student → 명단(자기가 신청한 강의여도 거부)', student, 'roster:read', { instructorId: 'i1' }, false],
-  ['instructor → 자기 강의 명단', instructor, 'roster:read', { instructorId: 'i1' }, true],
-  ['instructor → 다른 강사 강의 명단', instructor, 'roster:read', { instructorId: 'i2' }, false],
-  ['instructor → 명단, 리소스 없음', instructor, 'roster:read', undefined, false],
-  ['admin → 명단', admin, 'roster:read', { instructorId: 'i2' }, true],
+  ['can()은 비로그인 요청의 수강생 명단 조회를 거부함', null, 'roster:read', { instructorId: 'i1' }, false],
+  ['can()은 student의 수강생 명단 조회를 본인이 신청한 강의여도 거부함', student, 'roster:read', { instructorId: 'i1' }, false],
+  ['can()은 instructor가 담당 강의의 수강생 명단을 조회하는 것을 허용함', instructor, 'roster:read', { instructorId: 'i1' }, true],
+  ['can()은 instructor가 다른 강사가 담당하는 강의의 수강생 명단을 조회하는 것을 거부함', instructor, 'roster:read', { instructorId: 'i2' }, false],
+  ['can()은 리소스 없이 온 instructor의 수강생 명단 조회를 거부함', instructor, 'roster:read', undefined, false],
+  ['can()은 admin의 수강생 명단 조회를 허용함', admin, 'roster:read', { instructorId: 'i2' }, true],
   // 신청 생성. 대상이 아직 없으므로 리소스 없이 역할만 본다.
-  ['비로그인 → 신청 생성', null, 'enrollment:create', undefined, false],
-  ['student → 신청 생성', student, 'enrollment:create', undefined, true],
-  ['instructor → 신청 생성', instructor, 'enrollment:create', undefined, false],
-  ['admin → 신청 생성(대리 신청 없음)', admin, 'enrollment:create', undefined, false],
-  // 신청 취소. 소유자와 관리자만.
-  ['비로그인 → 신청 취소', null, 'enrollment:cancel', mine, false],
-  ['student → 본인 신청 취소', student, 'enrollment:cancel', mine, true],
-  ['student → 타인 신청 취소', student, 'enrollment:cancel', others, false],
-  ['student → 신청 취소, 리소스 없음', student, 'enrollment:cancel', undefined, false],
-  ['instructor → 자기 강의의 신청 취소(조회만 가능)', instructor, 'enrollment:cancel', mine, false],
-  ['admin → 신청 취소', admin, 'enrollment:cancel', others, true],
+  ['can()은 비로그인 요청의 신청 생성을 거부함', null, 'enrollment:create', undefined, false],
+  ['can()은 student의 신청 생성을 허용함', student, 'enrollment:create', undefined, true],
+  ['can()은 instructor의 신청 생성을 거부함', instructor, 'enrollment:create', undefined, false],
+  ['can()은 admin의 신청 생성을 거부함(대리 신청 없음)', admin, 'enrollment:create', undefined, false],
+  // 신청 취소. 신청자와 관리자만.
+  ['can()은 비로그인 요청의 신청 취소를 거부함', null, 'enrollment:cancel', mine, false],
+  ['can()은 student가 본인의 신청을 취소하는 것을 허용함', student, 'enrollment:cancel', mine, true],
+  ['can()은 student가 다른 사용자의 신청을 취소하는 것을 거부함', student, 'enrollment:cancel', others, false],
+  ['can()은 리소스 없이 온 student의 신청 취소를 거부함', student, 'enrollment:cancel', undefined, false],
+  ['can()은 instructor가 담당 강의의 신청을 취소하는 것을 거부함(조회만 허용)', instructor, 'enrollment:cancel', mine, false],
+  ['can()은 admin이 다른 사용자의 신청을 취소하는 것을 허용함', admin, 'enrollment:cancel', others, true],
 ];
 
 for (const [name, user, action, resource, expected] of cases) {
   test(`정책: ${name}`, () => assert.equal(can(user, action, resource), expected));
 }
 
-test('정책: 목록 범위는 학생은 자기 신청, 강사는 자기 강의, 관리자는 전체, 그 밖의 역할은 없음', () => {
+test('정책: enrollmentScope는 학생에게 본인의 신청, 강사에게 담당 강의의 신청, 관리자에게 전체를 범위로 반환하고, 그 밖의 역할에는 null을 반환함', () => {
   assert.deepEqual(enrollmentScope(student), { userId: 'u1' });
   assert.deepEqual(enrollmentScope(instructor), { course: { instructorId: 'i1' } });
   assert.deepEqual(enrollmentScope(admin), {});
