@@ -107,13 +107,13 @@ test('강의 검색 2: 검색어로 조건을 항상 참으로 만들 수 없음
   assert.equal(count(rows), 0, '암호학으로 검색했는데 응답에 포함된 강의의 건수');
 });
 
-test('강의 검색 3: 검색어로 사용자 테이블을 조회할 수 없음', async () => {
+test('강의 검색 3: 검색어에 포함된 UNION SELECT로 사용자 테이블을 조회할 수 없음', async () => {
   const { status, rows } = await searchSummary(INJECTIONS.users);
   assert.equal(status, 200, '상태 코드');
   assert.equal(count(rows), 0, '응답에 포함된 행의 건수');
 });
 
-test('강의 검색 4: 검색어로 신청 테이블을 조회할 수 없음', async () => {
+test('강의 검색 4: 검색어에 포함된 UNION SELECT로 신청 테이블을 조회할 수 없음', async () => {
   const { status, rows } = await searchSummary(INJECTIONS.enrollments);
   assert.equal(status, 200, '상태 코드');
   assert.equal(count(rows), 0, '응답에 포함된 행의 건수');
