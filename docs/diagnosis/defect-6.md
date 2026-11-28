@@ -202,9 +202,9 @@ flowchart LR
   s --> res
 
   t1["테스트 1<br/>검색어의<br/>작은따옴표가<br/>SQL 문법 오류를<br/>일으키지 않는가"] -.- s
-  u -.- t3["테스트 3<br/>검색어로<br/>사용자 테이블을<br/>조회할 수 없는가"]
+  u -.- t3["테스트 3<br/>검색어에 포함된<br/>UNION SELECT로<br/>사용자 테이블을<br/>조회할 수 없는가"]
   c -.- t2["테스트 2<br/>검색어가 조건을<br/>항상 참으로<br/>바꾸지 못하는가"]
-  e -.- t4["테스트 4<br/>검색어로<br/>신청 테이블을<br/>조회할 수 없는가"]
+  e -.- t4["테스트 4<br/>검색어에 포함된<br/>UNION SELECT로<br/>신청 테이블을<br/>조회할 수 없는가"]
   res -.- t5["테스트 5<br/>응답의 모든 행이<br/>제목에 검색어가<br/>포함된 강의인가"]
 
   classDef danger fill:#FCEBEB,stroke:#A32D2D,color:#501313
@@ -227,8 +227,8 @@ flowchart LR
 |---|---|---|---|
 | 1 작은따옴표가 포함된 검색어도 오류 없이 200에 0건 | `'` | API가 작은따옴표 하나인 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 검색어의 작은따옴표가 SQL 문법 오류를 일으키지 않는가. 공격자는 API의 500 응답으로 검색어가 쿼리의 일부로 실행된다는 것을 확인할 수 있습니다 |
 | 2 검색어로 조건을 항상 참으로 만들 수 없음 | `암호학' OR '%'='` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 검색어가 `WHERE` 조건을 항상 참으로 바꾸지 못하는가 (tautology 기반) |
-| 3 검색어로 사용자 테이블을 조회할 수 없음 | `… UNION SELECT … FROM users --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 사용자 테이블의 계정 이름과 비밀번호 해시를 조회할 수 없는가 (UNION 기반) |
-| 4 검색어로 신청 테이블을 조회할 수 없음 | `… UNION SELECT … FROM enrollments --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 신청 테이블의 전화번호를 조회할 수 없는가 (UNION 기반) |
+| 3 검색어에 포함된 UNION SELECT로 사용자 테이블을 조회할 수 없음 | `… UNION SELECT … FROM users --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 사용자 테이블의 계정 이름과 비밀번호 해시를 조회할 수 없는가 (UNION 기반) |
+| 4 검색어에 포함된 UNION SELECT로 신청 테이블을 조회할 수 없음 | `… UNION SELECT … FROM enrollments --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 신청 테이블의 전화번호를 조회할 수 없는가 (UNION 기반) |
 | 5 어떤 검색어든 응답의 모든 행은 제목에 그 검색어가 포함된 강의 | 정상 검색어 `보안`과 테스트 1~4의 검색어 4개 | API의 검색 응답이, 강의 전체 목록에서 제목에 검색어가 포함된 강의만 고른 결과와 같은지 | 기밀성. 공격자가 어떤 검색어를 보내도 강의 목록(`GET /courses`)에 없는 행을 조회할 수 없는가 |
 
 테스트 1~4는 SQL 인젝션에 쓰는 검색어를 하나씩 보내 API의 응답을 확인합니다. 테스트 5는 검색어가 무엇이든 성립해야 하는 조건을 확인합니다. 테스트 5는 `GET /courses`로 강의 전체 목록을 조회해 제목에 검색어가 포함된 강의만 고릅니다([`apps/api/test/courses.test.mjs` 90행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/test/courses.test.mjs#L90)). 그리고 검색 응답에 이 강의가 아닌 행이 없는지([91~92행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/test/courses.test.mjs#L91-L92)), 검색 응답의 건수가 고른 강의의 수와 같은지([93행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/test/courses.test.mjs#L93)) 확인합니다.
