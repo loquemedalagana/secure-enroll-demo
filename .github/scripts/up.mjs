@@ -1,4 +1,4 @@
-// 로컬에서 DB, API, 웹 서버를 한 번에 띄운다. 끝낼 때는 Ctrl+C를 누른다.
+// 로컬에서 DB, API, Next.js 서버를 한 번에 띄운다. 끝낼 때는 Ctrl+C를 누른다.
 //
 // 사용법: node .github/scripts/up.mjs [앱이 있는 폴더]
 //   폴더를 주지 않으면 이 스크립트가 있는 저장소의 루트를 쓴다. 폴더를 주면 <폴더>/apps/api와 <폴더>/apps/web의 코드를 띄운다.
@@ -7,13 +7,13 @@
 // 스크립트는 다음 순서로 실행한다.
 //   1. apps/api와 apps/web에서 설치와 빌드를 실행한다. 설치(npm ci)는 node_modules 폴더가 없을 때만 실행한다.
 //   2. compose.yaml의 PostgreSQL을 띄우고 마이그레이션과 시드를 실행한다. 시드는 DB의 데이터를 지우고 다시 넣는다.
-//   3. API와 웹 서버를 띄운다.
+//   3. API와 Next.js 서버를 띄운다.
 //
 // 스크립트는 앱의 환경 변수(DATABASE_URL, TOKEN_SECRET, SESSION_SECRET 등)의 값을 각 앱의 .env.example에서 읽는다. 값은 모두 더미다.
 // 셸에 같은 이름의 환경 변수가 있어도 .env.example의 값을 쓴다.
 // 시드가 DB의 데이터를 지우므로, DATABASE_URL은 compose.yaml의 PostgreSQL만 가리켜야 하기 때문이다.
 //
-// 스크립트는 API와 웹 서버의 출력을 임시 폴더의 파일에만 저장한다.
+// 스크립트는 API와 Next.js 서버의 출력을 임시 폴더의 파일에만 저장한다.
 // 화면에는 API의 요청 로그 줄에서 method, path, status 세 필드만 출력한다.
 // 결함이 있는 코드는 토큰과 비밀번호를 서버 로그에 기록할 수 있기 때문이다.
 //
@@ -51,11 +51,11 @@ export function startApi({ dir, port, env, logPath }) {
   });
 }
 
-// <dir>/apps/web의 빌드한 결과물(.next)을 next start로 띄우고, 웹 서버가 GET /login에 200으로 응답할 때까지 기다린다.
-// 웹 서버는 127.0.0.1에서만 연결을 받는다. 웹 서버의 출력은 logPath 파일에만 저장한다.
+// <dir>/apps/web의 빌드한 결과물(.next)을 next start로 띄우고, Next.js 서버가 GET /login에 200으로 응답할 때까지 기다린다.
+// Next.js 서버는 127.0.0.1에서만 연결을 받는다. Next.js 서버의 출력은 logPath 파일에만 저장한다.
 export function startWeb({ dir, port, env, logPath }) {
   return start({
-    name: '웹 서버',
+    name: 'Next.js 서버',
     cwd: resolve(dir, 'apps/web'),
     args: ['node_modules/next/dist/bin/next', 'start', '-H', HOST, '-p', String(port)],
     // Next.js가 외부로 통계를 보내지 않게 한다(k8s/Dockerfile과 같다).
@@ -205,7 +205,7 @@ async function main() {
     if (api || web) {
       await web?.stop();
       await api?.stop();
-      console.log('API와 웹 서버를 종료했습니다.');
+      console.log('API와 Next.js 서버를 종료했습니다.');
     }
     if (dbStarted) {
       spawnSync('docker', [...compose, 'down', '-v'], { stdio: 'ignore' });
@@ -243,12 +243,12 @@ async function main() {
     api = await startApi({ dir, port: apiPort, env: apiEnv, logPath: apiLog });
     console.log(`API를 띄웠습니다: http://${HOST}:${apiPort}/health/live`);
     web = await startWeb({ dir, port: WEB_PORT, env: webEnv, logPath: webLog });
-    console.log(`웹 서버를 띄웠습니다: http://${HOST}:${WEB_PORT}/login`);
+    console.log(`Next.js 서버를 띄웠습니다: http://${HOST}:${WEB_PORT}/login`);
     console.log(`서버 로그를 저장하는 파일: ${apiLog}, ${webLog}`);
     console.log('끝내려면 Ctrl+C를 누르세요.');
 
     timer = follow(apiLog, printRequest);
-    for (const [name, server] of [['API', api], ['웹 서버', web]]) {
+    for (const [name, server] of [['API', api], ['Next.js 서버', web]]) {
       server.child.once('exit', async () => {
         // Ctrl+C를 누르면 서버도 같은 신호를 받아 종료한다. 그 경우에는 아래의 문장을 출력하지 않는다.
         await sleep(300);

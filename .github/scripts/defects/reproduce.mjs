@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const [number, dir, expect] = process.argv.slice(2);
-const LABEL = { vulnerable: '취약', blocked: '차단' };
+const LABEL = { vulnerable: '취약', blocked: '양호' };
 if (!/^\d+$/.test(number ?? '') || !dir || !(expect in LABEL)) {
   console.error('사용법: node .github/scripts/defects/reproduce.mjs <결함 번호> <태그를 내려받은 폴더> <vulnerable|blocked>');
   process.exit(2);
@@ -101,8 +101,8 @@ summarize([
   ...(expect === 'vulnerable' ? [`### ${title}`, ''] : []),
   `**${expect === 'vulnerable' ? '결함 태그' : '수정 태그'} \`${tag}\`에서 재현**`,
   '',
-  // 표시는 판정을 그대로 따른다(취약은 ❌, 차단은 ✅). 기대와 같은지는 글로 적는다.
-  `${verdict === '차단' ? '✅' : '❌'} 판정: ${verdict}. ${ok ? '기대한 결과입니다.' : `⚠️ **기대(${LABEL[expect]})와 다릅니다.**`}`,
+  // 표시는 판정을 그대로 따른다(취약은 ❌, 양호는 ✅). 기대와 같은지는 글로 적는다.
+  `${verdict === '양호' ? '✅' : '❌'} 판정: ${verdict}. ${ok ? '기대한 결과입니다.' : `⚠️ **기대(${LABEL[expect]})와 다릅니다.**`}`,
   '',
   '```',
   ...detail,

@@ -53,6 +53,7 @@ finish(
       result: describe(enrollments, ` · 신청 테이블에서 온 행 ${leakedEnrollments}건(신청 id와 전화번호)`),
     },
   ],
-  // 검색어가 조건을 바꾸거나 다른 테이블의 행을 가져오면 취약이다. 차단된 상태는 전부 200에 0건이다.
+  // 검색어가 조건을 바꾸거나 다른 테이블의 행을 가져오면 취약이다.
+  // 수정 태그의 API는 검색어 다섯 개 모두에 상태 코드 200과 빈 배열([])로 응답한다. 이 재현 스크립트는 상태 코드가 200이고 빈 배열인 응답을 양호로 판정한다.
   always.rows.length > 0 || leakedUsers > 0 || leakedEnrollments > 0 || quote.status >= 500,
 );

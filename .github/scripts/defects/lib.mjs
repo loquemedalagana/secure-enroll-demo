@@ -1,5 +1,5 @@
 // 결함 재현 스크립트의 공통 도구.
-// 실행 중인 API에 요청을 보내고, 그 상태가 "취약"인지 "차단"인지 판정해 출력한다.
+// 실행 중인 API에 요청을 보내고, 그 상태가 "취약"인지 "양호"인지 판정해 출력한다.
 // 출력에는 응답의 값(전화번호, 토큰, 비밀번호 해시)을 포함하지 않고 상태 코드, 건수, 필드 이름만 포함한다.
 //
 // 사용법: node .github/scripts/defects/defect-N.mjs [--expect vulnerable|blocked]
@@ -44,7 +44,7 @@ export function finish(title, steps, vulnerable) {
   console.log(title);
   console.log(`대상: ${BASE}`);
   for (const { request, result } of steps) console.log(`- ${request}\n    → ${result}`);
-  console.log(`판정: ${vulnerable ? '취약' : '차단'}`);
+  console.log(`판정: ${vulnerable ? '취약' : '양호'}`);
 
   const at = process.argv.indexOf('--expect');
   const expected = at > 0 ? process.argv[at + 1] : undefined;
