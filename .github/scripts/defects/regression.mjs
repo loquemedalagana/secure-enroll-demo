@@ -23,6 +23,8 @@ function finish(lines, code) {
 
 const what = state === 'defect' ? `결함 태그 \`v2-defect-${number}\`의 코드` : `수정 태그 \`v2-fix-${number}\`의 코드`;
 const title = `**${what}에 수정 태그의 테스트 실행**`;
+// 실행한 테스트는 수정 태그의 테스트 파일이다. main의 테스트 이름은 그 뒤에 고쳤으므로, 표의 이름이 main의 이름과 다른 이유를 표 아래에 적는다.
+const note = ['', `이 표의 테스트 이름은 수정 태그 \`v2-fix-${number}\`의 테스트 파일에 있는 이름입니다. \`main\`의 테스트 이름은 그 뒤에 고쳤습니다.`];
 const result = parseTestOutput(readFileSync(file, 'utf8'));
 if (result === null) finish([title, '', '⚠️ 테스트 결과의 건수를 읽지 못했습니다.'], 2);
 
@@ -33,7 +35,7 @@ if (state === 'defect') {
   const ok = fail > 0;
   finish(
     ok
-      ? [title, '', `❌ ${tests}건 중 ${fail}건 실패. 결함이 있는 코드이므로 기대한 결과입니다.`, '', ...failedTable(failed, reasons)]
+      ? [title, '', `❌ ${tests}건 중 ${fail}건 실패. 결함이 있는 코드이므로 기대한 결과입니다.`, '', ...failedTable(failed, reasons), ...note]
       : [title, '', `✅ ${tests}건 모두 통과. ⚠️ **기대와 다릅니다.** 회귀 테스트가 이 결함을 잡지 못합니다.`],
     ok ? 0 : 1,
   );
@@ -42,6 +44,6 @@ const ok = fail === 0;
 finish(
   ok
     ? [title, '', `✅ ${tests}건 모두 통과. 기대한 결과입니다.`]
-    : [title, '', `❌ ${tests}건 중 ${pass}건 통과, ${fail}건 실패. ⚠️ **기대와 다릅니다.**`, '', ...failedTable(failed, reasons)],
+    : [title, '', `❌ ${tests}건 중 ${pass}건 통과, ${fail}건 실패. ⚠️ **기대와 다릅니다.**`, '', ...failedTable(failed, reasons), ...note],
   ok ? 0 : 1,
 );
