@@ -22,7 +22,7 @@ function login(body) {
   });
 }
 
-test('로그인 성공 → 200, 토큰의 uid가 그 사용자이고 응답은 캐시 금지', async () => {
+test('로그인: API는 올바른 비밀번호에 200으로 응답하고, 토큰의 uid는 로그인한 사용자의 id이며, 응답의 Cache-Control은 no-store임', async () => {
   const res = await login({ username: 'student1', password: 'student1-pass' });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('cache-control'), 'no-store');
@@ -32,7 +32,7 @@ test('로그인 성공 → 200, 토큰의 uid가 그 사용자이고 응답은 �
   assert.equal(verifyToken(body.token, TOKEN_SECRET)?.uid, 'u1');
 });
 
-test('잘못 입력한 비밀번호와 존재하지 않는 아이디 → 같은 401 응답', async () => {
+test('로그인: API는 잘못 입력한 비밀번호와 존재하지 않는 아이디에 같은 401로 응답함', async () => {
   const wrong = await login({ username: 'student1', password: 'student2-pass' });
   const unknown = await login({ username: 'nobody', password: 'student1-pass' });
   assert.equal(wrong.status, 401);
@@ -41,7 +41,7 @@ test('잘못 입력한 비밀번호와 존재하지 않는 아이디 → 같은 
   assert.deepEqual(await unknown.json(), { error: 'unauthorized' });
 });
 
-test('필드가 빠지거나 비어 있으면 400이고 어느 필드인지 알려 줌', async () => {
+test('로그인: API는 필드가 빠지거나 비어 있는 request body에 400으로 응답하고, 어느 필드가 잘못됐는지 응답의 details로 알려 줌', async () => {
   for (const body of [{}, { username: 'student1' }, { password: 'student1-pass' }, { username: '', password: 'student1-pass' }]) {
     const res = await login(body);
     assert.equal(res.status, 400, JSON.stringify(body));
@@ -51,20 +51,20 @@ test('필드가 빠지거나 비어 있으면 400이고 어느 필드인지 알�
   }
 });
 
-test('선언하지 않은 필드(role)를 함께 보내면 400', async () => {
+test('로그인: API는 선언하지 않은 필드(role)가 있는 request body에 400으로 응답함', async () => {
   const res = await login({ username: 'student1', password: 'student1-pass', role: 'admin' });
   assert.equal(res.status, 400);
   assert.match((await res.json()).details.join(' '), /role/);
 });
 
-test('문자열이 아닌 값(객체, 배열, 숫자)은 400', async () => {
+test('로그인: API는 username이 문자열이 아닌(객체, 배열, 숫자) request body에 400으로 응답함', async () => {
   for (const username of [{ $ne: null }, ['student1'], 1]) {
     const res = await login({ username, password: 'student1-pass' });
     assert.equal(res.status, 400, JSON.stringify(username));
   }
 });
 
-test('상한보다 긴 값은 400이고, 오류 응답에 입력값이 들어 있지 않음', async () => {
+test('로그인: API는 상한보다 긴 비밀번호에 400으로 응답하고, 오류 응답에 입력값을 넣지 않음', async () => {
   const secret = 'S3cret-value-that-must-not-echo';
   const res = await login({ username: 'student1', password: secret.repeat(10) });
   assert.equal(res.status, 400);
@@ -120,7 +120,7 @@ async function assertUnauthorized(res, label) {
   assert.deepEqual(await res.json(), { error: 'unauthorized' }, label);
 }
 
-test('유효한 토큰 → API는 200과 요청한 사람의 id, 역할로 응답함', async () => {
+test('API는 유효한 토큰으로 온 요청에 200과 요청한 사람의 id, 역할로 응답함', async () => {
   const student = await me(`Bearer ${await tokenFor('student1')}`);
   assert.equal(student.status, 200);
   assert.deepEqual(await student.json(), { id: 'u1', role: 'student' });
@@ -129,7 +129,7 @@ test('유효한 토큰 → API는 200과 요청한 사람의 id, 역할로 응�
   assert.deepEqual(await admin.json(), { id: 'a1', role: 'admin' });
 });
 
-test('토큰이 없거나 Authorization 헤더의 형식이 잘못되면 401', async () => {
+test('API는 토큰이 없거나 Authorization 헤더의 형식이 잘못된 요청에 401로 응답함', async () => {
   const token = await tokenFor('student1');
   await assertUnauthorized(await me(undefined), '헤더 없음');
   for (const header of ['Bearer', 'Bearer ', token, `Basic ${token}`, `Bearer ${token} extra`, `Bearer ${token}.extra`]) {
@@ -137,14 +137,14 @@ test('토큰이 없거나 Authorization 헤더의 형식이 잘못되면 401', a
   }
 });
 
-test('페이로드의 uid를 관리자(a1)로 바꾼 토큰 → 401', async () => {
+test('API는 페이로드의 uid를 관리자(a1)로 바꾼 토큰으로 온 요청에 401로 응답함', async () => {
   const [body, signature] = (await tokenFor('student1')).split('.');
   const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
   const forged = Buffer.from(JSON.stringify({ ...payload, uid: 'a1' })).toString('base64url');
   await assertUnauthorized(await me(`Bearer ${forged}.${signature}`), '변조');
 });
 
-test('만료된 토큰 → 401', async () => {
+test('API는 만료된 토큰으로 온 요청에 401로 응답함', async () => {
   // 서버와 같은 키로, 발급 시각을 1시간 1초 전으로 해서 만든다.
   const expired = issueToken('u1', TOKEN_SECRET, Date.now() - 3601 * 1000);
   await assertUnauthorized(await me(`Bearer ${expired}`), '만료');
@@ -152,12 +152,12 @@ test('만료된 토큰 → 401', async () => {
   assert.equal((await me(`Bearer ${issueToken('u1', TOKEN_SECRET)}`)).status, 200);
 });
 
-test('다른 키로 서명한 토큰, 존재하지 않는 사용자의 토큰 → 401', async () => {
+test('API는 다른 키로 서명한 토큰과 존재하지 않는 사용자의 토큰으로 온 요청에 401로 응답함', async () => {
   await assertUnauthorized(await me(`Bearer ${issueToken('a1', 'attacker-chosen-secret-00000000000000')}`), '다른 키');
   await assertUnauthorized(await me(`Bearer ${issueToken('no-such-user', TOKEN_SECRET)}`), '존재하지 않는 사용자');
 });
 
-test('역할은 토큰이 아니라 DB에서 읽음: 역할을 바꾸면 같은 토큰의 다음 요청에 반영됨', async () => {
+test('API는 역할을 토큰이 아니라 DB에서 읽음: DB에서 역할을 바꾸면 같은 토큰의 다음 요청에 바뀐 역할로 응답함', async () => {
   const token = await tokenFor('instructor2');
   const db = new pg.Client({ connectionString: DATABASE_URL });
   await db.connect();

@@ -13,19 +13,19 @@ after(async () => {
   await server?.stop();
 });
 
-test('GET /health/live → 200', async () => {
+test('API는 GET /health/live에 200으로 응답함', async () => {
   const res = await fetch(`${server.base}/health/live`);
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { status: 'ok' });
 });
 
-test('GET /health/ready → 200 (API가 DB에 쿼리를 보냄)', async () => {
+test('API는 GET /health/ready에 200으로 응답함 (API가 DB에 쿼리를 보냄)', async () => {
   const res = await fetch(`${server.base}/health/ready`);
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { status: 'ok' });
 });
 
-test('API가 DB에 접속하지 못하면 /health/ready 503, /health/live 200', async () => {
+test('API는 DB에 접속하지 못하면 /health/ready에 503으로, /health/live에 200으로 응답함', async () => {
   // 아무것도 듣지 않는 포트를 DB 주소로 준다.
   const down = await startServer(4198, { DATABASE_URL: 'postgresql://enroll:dummy-local-only@127.0.0.1:1/enroll' });
   try {
@@ -38,13 +38,13 @@ test('API가 DB에 접속하지 못하면 /health/ready 503, /health/live 200', 
   }
 });
 
-test('등록되지 않은 경로 → 404, response body는 { error } 하나뿐', async () => {
+test('API는 등록되지 않은 경로에 404로 응답하고, response body에는 error 필드 하나만 있음', async () => {
   const res = await fetch(`${server.base}/no-such-path`);
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: 'not_found' });
 });
 
-test('JSON 형식이 잘못된 request body → 400, 스택·경로·예외 문구가 응답에 없음', async () => {
+test('API는 JSON 형식이 잘못된 request body에 400으로 응답하고, 응답에 스택·경로·예외 문구를 넣지 않음', async () => {
   const res = await fetch(`${server.base}/health/live`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -61,13 +61,13 @@ test('응답 헤더에 프레임워크 이름이 없음', async () => {
   assert.equal(res.headers.get('x-powered-by'), null);
 });
 
-test('DATABASE_URL이 없으면 시작을 거부함', async () => {
+test('API는 DATABASE_URL이 없으면 시작을 거부함', async () => {
   const { code } = await runUntilExit({ PORT: '4197', TOKEN_SECRET });
   assert.notEqual(code, 0);
   assert.notEqual(code, null);
 });
 
-test('TOKEN_SECRET이 없거나 32자보다 짧으면 시작을 거부함', async () => {
+test('API는 TOKEN_SECRET이 없거나 32자보다 짧으면 시작을 거부함', async () => {
   for (const env of [{}, { TOKEN_SECRET: 'too-short' }]) {
     const { code } = await runUntilExit({ PORT: '4197', DATABASE_URL, ...env });
     assert.notEqual(code, 0);
@@ -75,7 +75,7 @@ test('TOKEN_SECRET이 없거나 32자보다 짧으면 시작을 거부함', asyn
   }
 });
 
-test('시드: 사용자 9, 강의 4, 신청 3이고 비밀번호는 해시로만 저장됨', async () => {
+test('시드: 사용자 9명, 강의 4개, 신청 3건이 있고 비밀번호는 해시로만 저장됨', async () => {
   const db = new pg.Client({ connectionString: DATABASE_URL });
   await db.connect();
   try {

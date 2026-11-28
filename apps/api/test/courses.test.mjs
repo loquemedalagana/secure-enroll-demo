@@ -30,40 +30,40 @@ test('강의 목록: API는 토큰 없는 요청에 200으로 응답하고, 응�
   ]);
 });
 
-test('강의 검색: 제목에 검색어가 들어 있는 강의만, 대소문자 구분 없이', async () => {
+test('강의 검색: API는 제목에 검색어가 포함된 강의만 응답에 넣고, 대소문자를 구분하지 않음', async () => {
   const search = async (q) => (await get(`/courses?q=${encodeURIComponent(q)}`)).json();
   assert.deepEqual(await search('보안'), [{ id: 'c1', title: '웹 보안 입문' }]);
   assert.deepEqual(await search('실습'), [{ id: 'c2', title: '시큐어 코딩 실습' }]);
   assert.deepEqual(await search('암호학'), []);
 });
 
-test('강의 검색: q가 비어 있으면 전체 목록', async () => {
+test('강의 검색: API는 q가 비어 있는 요청에 전체 강의 목록으로 응답함', async () => {
   assert.equal((await (await get('/courses?q=')).json()).length, 4);
 });
 
 // 검색어의 입력값 검증을 확인한다. 입력값 검증은 결함 6의 조치(prepared statement)와 따로 추가했다.
 // API는 형식이 잘못된 요청에 400으로 응답하고 DB에 쿼리를 보내지 않는다.
-test('강의 검색: q를 두 번 보내면 400', async () => {
+test('강의 검색: API는 q를 두 번 보낸 요청에 400으로 응답함', async () => {
   const res = await get(`/courses?q=${encodeURIComponent('보안')}&q=${encodeURIComponent('실습')}`);
   assert.equal(res.status, 400);
   assert.equal((await res.json()).error, 'bad_request');
 });
 
-test('강의 검색: 널 바이트가 포함된 검색어는 400', async () => {
+test('강의 검색: API는 널 바이트가 포함된 검색어에 400으로 응답함', async () => {
   assert.equal((await get('/courses?q=%00')).status, 400);
   assert.equal((await get(`/courses?q=${encodeURIComponent('보안')}%00`)).status, 400);
 });
 
-test('강의 검색: 검색어는 100자까지', async () => {
+test('강의 검색: API는 100자인 검색어에 200으로, 101자인 검색어에 400으로 응답함', async () => {
   assert.equal((await get(`/courses?q=${'a'.repeat(100)}`)).status, 200);
   assert.equal((await get(`/courses?q=${'a'.repeat(101)}`)).status, 400);
 });
 
-test('강의 목록: 선언하지 않은 쿼리 문자열 필드를 보내면 400', async () => {
+test('강의 목록: API는 선언하지 않은 쿼리 문자열 필드가 있는 요청에 400으로 응답함', async () => {
   assert.equal((await get('/courses?sort=title')).status, 400);
 });
 
-test('강의 검색: %와 _와 역슬래시는 와일드카드가 아니라 글자 그대로 찾음', async () => {
+test('강의 검색: API는 검색어의 %와 _와 역슬래시를 와일드카드가 아니라 글자 그대로 찾음', async () => {
   const count = async (q) => (await (await get(`/courses?q=${encodeURIComponent(q)}`)).json()).length;
   assert.equal(await count('%'), 0);
   assert.equal(await count('_'), 0);
@@ -95,7 +95,7 @@ async function searchSummary(q) {
 }
 const count = (rows) => (rows === null ? null : rows.length);
 
-test('강의 검색 1: 작은따옴표가 포함된 검색어도 오류 없이 200에 0건', async () => {
+test('강의 검색 1: API는 작은따옴표가 포함된 검색어에 오류 없이 200과 0건으로 응답함', async () => {
   const { status, rows } = await searchSummary(INJECTIONS.quote);
   assert.equal(status, 200, '상태 코드');
   assert.equal(count(rows), 0, '건수');
@@ -119,7 +119,7 @@ test('강의 검색 4: 검색어에 포함된 UNION SELECT로 신청 테이블�
   assert.equal(count(rows), 0, '응답에 포함된 행의 건수');
 });
 
-test('강의 검색 5: 어떤 검색어든 응답의 모든 행은 제목에 그 검색어가 포함된 강의', async () => {
+test('강의 검색 5: 어떤 검색어든 응답의 모든 행은 제목에 그 검색어가 포함된 강의임', async () => {
   const courses = await (await get('/courses')).json();
   for (const [name, q] of Object.entries({ normal: '보안', ...INJECTIONS })) {
     const { rows } = await searchSummary(q);
@@ -130,7 +130,7 @@ test('강의 검색 5: 어떤 검색어든 응답의 모든 행은 제목에 그
   }
 });
 
-test('수강생 명단: 담당 강사는 그 강의의 신청 전부', async () => {
+test('수강생 명단: API는 담당 강사의 요청에 그 강의의 신청 전부로 응답함', async () => {
   const res = await get('/courses/c1/enrollments', auth.instructor1);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('cache-control'), 'no-store');
@@ -138,30 +138,30 @@ test('수강생 명단: 담당 강사는 그 강의의 신청 전부', async () 
   assert.deepEqual(await ids(await get('/courses/c2/enrollments', auth.instructor2)), ['e3']);
 });
 
-test('수강생 명단: 관리자는 모든 강의', async () => {
+test('수강생 명단: API는 관리자의 요청에 어느 강의든 그 강의의 신청 전부로 응답함', async () => {
   assert.deepEqual(await ids(await get('/courses/c1/enrollments', auth.admin1)), ['e1', 'e2']);
   assert.deepEqual(await ids(await get('/courses/c2/enrollments', auth.admin1)), ['e3']);
 });
 
 // 아래 5건은 결함 2(docs/v2-defects.md)를 잡는다. 번호는 docs/diagnosis/defect-2.md 3.4절의 그림과 같다.
-test('수강생 명단 1: 토큰 없이 401', async () => {
+test('수강생 명단 1: API는 토큰 없는 요청에 401로 응답함', async () => {
   const res = await get('/courses/c1/enrollments');
   assert.equal(res.status, 401);
   assert.deepEqual(await res.json(), { error: 'unauthorized' });
 });
 
-test('수강생 명단 2: 학생은 본인이 신청한 강의여도 403', async () => {
+test('수강생 명단 2: API는 그 강의를 신청한 학생의 요청에도 403으로 응답함', async () => {
   const res = await get('/courses/c1/enrollments', auth.student1);
   assert.equal(res.status, 403);
   assert.deepEqual(await res.json(), { error: 'forbidden' });
 });
 
-test('수강생 명단 3: 다른 강의의 강사는 403', async () => {
+test('수강생 명단 3: API는 다른 강의를 담당하는 강사의 요청에 403으로 응답함', async () => {
   assert.equal((await get('/courses/c1/enrollments', auth.instructor2)).status, 403);
   assert.equal((await get('/courses/c2/enrollments', auth.instructor1)).status, 403);
 });
 
-test('수강생 명단 4: 존재하지 않는 강의 id는 404', async () => {
+test('수강생 명단 4: API는 존재하지 않는 강의 id로 온 요청에 404로 응답함', async () => {
   const res = await get('/courses/no-such-id/enrollments', auth.admin1);
   assert.equal(res.status, 404);
   assert.deepEqual(await res.json(), { error: 'not_found' });

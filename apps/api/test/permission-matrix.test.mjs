@@ -36,7 +36,7 @@ after(async () => {
 const get = (path, who) => fetch(`${server.base}${path}`, { headers: auth[who] ? { authorization: auth[who] } : {} });
 
 for (const [path, ...expected] of MATRIX) {
-  test(`권한 표: GET ${path} → ${expected.join(' ')}`, async () => {
+  test(`권한 표: API가 GET ${path}에 응답한 상태 코드는 ${WHO.join(', ')} 순으로 ${expected.join(' ')}임`, async () => {
     const actual = [];
     for (const who of WHO) actual.push((await get(path, who)).status);
     // 어느 칸이 다른지 보이도록 이름을 붙여 비교한다.

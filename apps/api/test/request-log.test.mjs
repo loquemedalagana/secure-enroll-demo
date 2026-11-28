@@ -40,7 +40,7 @@ async function logOf(path, who) {
   return { status: res.status, added: [] };
 }
 
-test('요청 로그: 요청 하나에 한 줄, 정해진 필드만', async () => {
+test('요청 로그: API는 요청 하나에 한 줄을 기록하고, 그 줄에는 정해진 필드만 있음', async () => {
   const { status, added } = await logOf('/auth/me', 'student1');
   assert.equal(status, 200);
   assert.equal(added.length, 1);
@@ -55,14 +55,14 @@ test('요청 로그: 요청 하나에 한 줄, 정해진 필드만', async () =>
   assert.ok(!Number.isNaN(Date.parse(line.time)));
 });
 
-test('요청 로그: 쿼리 문자열은 남기지 않음', async () => {
+test('요청 로그: API는 쿼리 문자열을 서버 로그에 기록하지 않음', async () => {
   const { added } = await logOf('/courses?q=value-for-log-check');
   assert.equal(added.length, 1);
   assert.equal(added[0].path, '/courses');
   assert.ok(!server.output().includes('value-for-log-check'));
 });
 
-test('요청 로그: 거부한 인가 판단은 행위와 함께 남음 (학생 → 수강생 명단, 403)', async () => {
+test('요청 로그: API는 거부한 인가 판단을 행위와 함께 기록함 (학생의 수강생 명단 요청, 403)', async () => {
   const { status, added } = await logOf('/courses/c1/enrollments', 'student1');
   assert.equal(status, 403);
   assert.deepEqual(
@@ -71,7 +71,7 @@ test('요청 로그: 거부한 인가 판단은 행위와 함께 남음 (학생 
   );
 });
 
-test('요청 로그: 허용한 인가 판단도 남음 (관리자 → 전체 신청 목록, 200)', async () => {
+test('요청 로그: API는 허용한 인가 판단도 행위와 함께 기록함 (관리자의 전체 신청 목록 요청, 200)', async () => {
   const { status, added } = await logOf('/admin/enrollments', 'admin1');
   assert.equal(status, 200);
   assert.deepEqual(
