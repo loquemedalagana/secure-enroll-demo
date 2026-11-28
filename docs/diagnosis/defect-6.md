@@ -6,23 +6,23 @@
 | 경로 | `GET /courses?q=` (공개 경로) |
 | 분류 | OWASP Top 10 2025 A05 Injection / CWE-89 (SQL 인젝션) |
 | 위험도 | 높음 |
-| 해당 구성 요소 | 객체. 강의 검색이 조회해야 하는 테이블은 `courses`뿐입니다. 결함 상태에서는 공격자가 검색어에 넣은 SQL로 다른 객체(사용자 테이블, 신청 테이블)까지 읽을 수 있습니다. 시행 지점(PEP)인 Guard는 정상으로 동작합니다 |
+| 해당 구성 요소 | 객체. 강의 검색이 조회해야 하는 테이블은 `courses`뿐입니다. 결함 상태에서는 공격자가 검색어에 넣은 SQL로 다른 객체(사용자 테이블, 신청 테이블)까지 조회할 수 있습니다. 시행 지점(PEP)인 Guard는 정상으로 동작합니다 |
 | 상태 | 조치 완료 (`v2-fix-6`) |
 
 ## 1. 요약
 
-강의 검색(`GET /courses?q=`)은 검색어를 SQL 문자열에 이어 붙여 실행합니다. 검색어에 작은따옴표가 들어 있으면 DB는 그 작은따옴표 뒤의 글자를 값이 아니라 쿼리의 일부로 실행합니다. 강의 검색은 공개 경로입니다. 그래서 공격자는 토큰 없이 테이블마다 요청 한 번으로 사용자 테이블의 계정 이름과 비밀번호 해시, 신청 테이블의 전화번호를 읽을 수 있습니다.
+강의 검색(`GET /courses?q=`)은 검색어를 SQL 문자열에 이어 붙여 실행합니다. 검색어에 작은따옴표가 들어 있으면 DB는 그 작은따옴표 뒤의 글자를 값이 아니라 쿼리의 일부로 실행합니다. 강의 검색은 공개 경로입니다. 그래서 공격자는 토큰 없이 테이블마다 요청 한 번으로 사용자 테이블의 계정 이름과 비밀번호 해시, 신청 테이블의 전화번호를 조회할 수 있습니다.
 
 위험도를 높음으로 본 근거입니다.
 
 | | 근거 |
 |---|---|
 | 높이는 쪽 | 인증이 필요 없습니다. 강의 검색은 공개 경로입니다 |
-| 높이는 쪽 | 공격자는 요청 한 번으로 테이블 하나의 모든 행을 읽을 수 있습니다. 2절에서 사용자 테이블을 읽은 요청의 응답에는 계정 5개의 비밀번호 해시가, 신청 테이블을 읽은 요청의 응답에는 신청 3건의 전화번호가 들어 있습니다 |
+| 높이는 쪽 | 공격자는 요청 한 번으로 테이블 하나의 모든 행을 조회할 수 있습니다. 2절에서 사용자 테이블을 조회한 요청의 응답에는 계정 5개의 비밀번호 해시가, 신청 테이블을 조회한 요청의 응답에는 신청 3건의 전화번호가 들어 있습니다 |
 | 높이는 쪽 | API는 이 요청에 200으로 응답하고, 응답의 필드(`id`, `title`)도 강의 목록과 같습니다. 그래서 상태 코드와 필드 이름만으로는 공격인지 알 수 없습니다 |
 | 높이는 쪽 | API가 DB에 접속하는 계정이 모든 테이블을 조회할 수 있습니다. 강의 검색에 필요한 테이블은 `courses`뿐입니다 |
 | 낮추는 쪽 | 응답에 포함된 비밀번호는 원문이 아니라 scrypt 해시입니다. 공격자가 원문을 알아내려면 해시마다 따로 비밀번호를 대입해야 합니다 |
-| 낮추는 쪽 | 이 보고서는 공격자가 검색어로 다른 테이블을 읽을 수 있다는 것(기밀성 침해)만 확인했습니다. 검색어로 데이터를 변경하거나 삭제할 수 있는지는 확인하지 않았습니다 |
+| 낮추는 쪽 | 이 보고서는 공격자가 검색어로 다른 테이블을 조회할 수 있다는 것(기밀성 침해)만 확인했습니다. 검색어로 데이터를 변경하거나 삭제할 수 있는지는 확인하지 않았습니다 |
 
 ## 2. 재현 절차
 
@@ -227,9 +227,9 @@ flowchart LR
 |---|---|---|---|
 | 1 작은따옴표가 포함된 검색어도 오류 없이 200에 0건 | `'` | API가 작은따옴표 하나인 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 검색어의 작은따옴표가 SQL 문법 오류를 일으키지 않는가. 공격자는 API의 500 응답으로 검색어가 쿼리의 일부로 실행된다는 것을 확인할 수 있습니다 |
 | 2 검색어로 조건을 항상 참으로 만들 수 없음 | `암호학' OR '%'='` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 검색어가 `WHERE` 조건을 항상 참으로 바꾸지 못하는가 (tautology 기반) |
-| 3 검색어로 사용자 테이블을 읽을 수 없음 | `… UNION SELECT … FROM users --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 사용자 테이블의 계정 이름과 비밀번호 해시를 읽을 수 없는가 (UNION 기반) |
-| 4 검색어로 신청 테이블을 읽을 수 없음 | `… UNION SELECT … FROM enrollments --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 신청 테이블의 전화번호를 읽을 수 없는가 (UNION 기반) |
-| 5 어떤 검색어든 응답의 모든 행은 제목에 그 검색어가 포함된 강의 | 정상 검색어 `보안`과 테스트 1~4의 검색어 4개 | API의 검색 응답이, 강의 전체 목록에서 제목에 검색어가 포함된 강의만 고른 결과와 같은지 | 기밀성. 공격자가 어떤 검색어를 보내도 강의 목록(`GET /courses`)에 없는 행을 읽을 수 없는가 |
+| 3 검색어로 사용자 테이블을 읽을 수 없음 | `… UNION SELECT … FROM users --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 사용자 테이블의 계정 이름과 비밀번호 해시를 조회할 수 없는가 (UNION 기반) |
+| 4 검색어로 신청 테이블을 읽을 수 없음 | `… UNION SELECT … FROM enrollments --` | API가 이 검색어에 200과 빈 배열(`[]`)로 응답하는지 | 기밀성. 공격자가 검색어로 신청 테이블의 전화번호를 조회할 수 없는가 (UNION 기반) |
+| 5 어떤 검색어든 응답의 모든 행은 제목에 그 검색어가 포함된 강의 | 정상 검색어 `보안`과 테스트 1~4의 검색어 4개 | API의 검색 응답이, 강의 전체 목록에서 제목에 검색어가 포함된 강의만 고른 결과와 같은지 | 기밀성. 공격자가 어떤 검색어를 보내도 강의 목록(`GET /courses`)에 없는 행을 조회할 수 없는가 |
 
 테스트 1~4는 SQL 인젝션에 쓰는 검색어를 하나씩 보내 API의 응답을 확인합니다. 테스트 5는 검색어가 무엇이든 성립해야 하는 조건을 확인합니다. 테스트 5는 `GET /courses`로 강의 전체 목록을 조회해 제목에 검색어가 포함된 강의만 고릅니다([`apps/api/test/courses.test.mjs` 90행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/test/courses.test.mjs#L90)). 그리고 검색 응답에 이 강의가 아닌 행이 없는지([91~92행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/test/courses.test.mjs#L91-L92)), 검색 응답의 건수가 고른 강의의 수와 같은지([93행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/test/courses.test.mjs#L93)) 확인합니다.
 
@@ -250,11 +250,11 @@ flowchart LR
 | 구성 요소 | 이 결함에서 | 코드에서 확인하는 곳 |
 |---|---|---|
 | 주체 | 토큰 없이 요청한 사람. 인증 Guard가 18행에서 `true`를 반환해서 `authenticate(token)`(24행)은 실행되지 않습니다 | [`auth/auth.guard.ts` 18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/auth/auth.guard.ts#L18) |
-| 객체 | 강의 목록(강의의 id와 제목). 강의 목록 핸들러가 반환하는 `CourseView`에는 `id`와 `title`만 있습니다([`courses/courses.service.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.service.ts#L6)). **`search()`가 검색어를 SQL 문자열에 이어 붙입니다. 이 부분이 결함이고, 그 결과 공격자가 검색어에 넣은 SQL로 사용자 테이블과 신청 테이블까지 읽을 수 있는 취약점(SQL 인젝션)이 생깁니다** | [`courses/courses.service.ts` 17~21행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.service.ts#L17-L21) |
+| 객체 | 강의 목록(강의의 id와 제목). 강의 목록 핸들러가 반환하는 `CourseView`에는 `id`와 `title`만 있습니다([`courses/courses.service.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.service.ts#L6)). **`search()`가 검색어를 SQL 문자열에 이어 붙입니다. 이 부분이 결함이고, 그 결과 공격자가 검색어에 넣은 SQL로 사용자 테이블과 신청 테이블까지 조회할 수 있는 취약점(SQL 인젝션)이 생깁니다** | [`courses/courses.service.ts` 17~21행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.service.ts#L17-L21) |
 | 시행 (PEP) | 정상으로 동작합니다. 강의 목록 핸들러에 `@Public()`이 붙어 있어서, 인증 Guard와 인가 Guard는 `isPublic()`이 `true`를 반환하는 이 요청을 통과시킵니다 | [`courses/courses.controller.ts` 12행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.controller.ts#L12), [`auth/auth.guard.ts` 18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/auth/auth.guard.ts#L18), [`authz/authz.guard.ts` 27행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/authz.guard.ts#L27) |
 | 판단 (PE) | 인가 Guard가 27행에서 `true`를 반환해서 `can()`을 호출하는 59행은 실행되지 않습니다. 공개 경로이므로 의도한 동작입니다 | [`authz/authz.guard.ts` 59행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/authz.guard.ts#L59) |
 
-결함 1과 결함 2는 시행 지점(PEP)인 Guard에 결함이 있었습니다. 결함 1에서는 관리자 컨트롤러에 Guard가 적용되지 않았고, 결함 2에서는 Guard가 토큰 확인을 건너뛰었습니다. 결함 6에서는 Guard가 정상으로 동작합니다. Guard는 요청이 라우팅된 핸들러에 붙은 `@Public`과 `@Authorize`를 읽어 요청을 통과시킬지 판단합니다. 핸들러가 실행하는 쿼리가 어느 테이블을 조회하는지는 확인하지 않습니다. 신청 한 건 조회(`GET /enrollments/:id`)에서 `can()`은 신청자, 담당 강사, 관리자의 요청만 허용합니다([`authz/policy.ts` 32~37행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/policy.ts#L32-L37)). 그런데 공격자는 신청 테이블에 저장된 전화번호를 공개 경로인 강의 검색으로 읽을 수 있습니다.
+결함 1과 결함 2는 시행 지점(PEP)인 Guard에 결함이 있었습니다. 결함 1에서는 관리자 컨트롤러에 Guard가 적용되지 않았고, 결함 2에서는 Guard가 토큰 확인을 건너뛰었습니다. 결함 6에서는 Guard가 정상으로 동작합니다. Guard는 요청이 라우팅된 핸들러에 붙은 `@Public`과 `@Authorize`를 읽어 요청을 통과시킬지 판단합니다. 핸들러가 실행하는 쿼리가 어느 테이블을 조회하는지는 확인하지 않습니다. 신청 한 건 조회(`GET /enrollments/:id`)에서 `can()`은 신청자, 담당 강사, 관리자의 요청만 허용합니다([`authz/policy.ts` 32~37행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/policy.ts#L32-L37)). 그런데 공격자는 신청 테이블에 저장된 전화번호를 공개 경로인 강의 검색으로 조회할 수 있습니다.
 
 ## 4. 조치
 
@@ -386,7 +386,7 @@ this.prisma.$queryRaw`… ILIKE ${`%${q}%`} …`       // 방안 2: 쿼리의 �
 - 방안 1에서는 검색어가 여전히 SQL 문자열 안에 있습니다. 로그의 `statement:`는 API가 쿼리와 검색어를 문자열 하나로 만들어 보냈다는 것을 뜻합니다. 방안 2와 3의 `execute <unnamed>`와 `Parameters:`는 API가 쿼리와 값을 따로 보냈다는 것을 뜻합니다. PostgreSQL은 플레이스홀더가 포함된 쿼리를 먼저 구문 분석해 이름 없는 prepared statement로 준비하고, 그 뒤에 값을 받아 실행합니다. 그래서 PostgreSQL이 쿼리를 구문 분석할 때 검색어는 쿼리 안에 없습니다.
 - 방안 1이 안전한지는 DB의 이스케이프 규칙에 달려 있습니다. 확인에 쓴 DB 연결에서 `standard_conforming_strings`를 `off`로 설정하면 PostgreSQL은 문자열 리터럴 안의 역슬래시를 이스케이프 문자로 읽습니다. 검색어 `\' UNION SELECT … FROM users --`를 보내면 방안 1의 코드는 `\'`를 `\''`로 바꿉니다. PostgreSQL은 `\'`를 문자열 안의 작은따옴표 한 글자로 읽고, 코드가 추가한 두 번째 `'`를 문자열 리터럴의 끝으로 읽습니다. 그래서 방안 1의 코드에서 SQL 인젝션이 다시 성공했고, 응답에는 사용자 테이블의 행 5건이 들어 있었습니다. `standard_conforming_strings`의 기본값은 `on`이고 이 저장소의 DB(PostgreSQL 18.7)도 `on`입니다. 방안 2의 코드는 `off`에서도 0건으로 응답했습니다.
 
-세 방안을 적용한 뒤에도 똑같이 남는 동작 세 가지를 확인했습니다. 세 가지는 와일드카드(`%`, `_`), 널 바이트, `q`를 두 번 보낸 요청입니다. 세 가지 모두 공격자가 다른 테이블을 읽을 수 있게 하는 동작이 아니어서 결함 6과 따로 다룹니다. 세 가지는 수정 태그 뒤의 커밋에서 고쳤습니다(4.3절).
+세 방안을 적용한 뒤에도 똑같이 남는 동작 세 가지를 확인했습니다. 세 가지는 와일드카드(`%`, `_`), 널 바이트, `q`를 두 번 보낸 요청입니다. 세 가지 모두 공격자가 다른 테이블을 조회할 수 있게 하는 동작이 아니어서 결함 6과 따로 다룹니다. 세 가지는 수정 태그 뒤의 커밋에서 고쳤습니다(4.3절).
 
 | 검색어 | 결함 상태 | 방안 1 | 방안 2 | 방안 3 |
 |---|---|---|---|---|
@@ -455,7 +455,7 @@ flowchart LR
 
 **채택하지 않은 대안 (검색어에서 글자나 단어를 걸러 내기)**: API가 `'`, `--`, `UNION`이 포함된 검색어를 거부하는 방법입니다. 이 방법을 쓰면 사용자는 제목에 작은따옴표가 포함된 강의를 검색할 수 없습니다. 거부할 글자와 단어의 목록에 없는 표기로 쓴 검색어는 API가 거부하지 못합니다. API가 쿼리와 검색어를 문자열 하나로 만들어 DB에 보내는 원인도 그대로 남습니다.
 
-**이 PR에서 하지 않는 것 (DB 계정에 최소 권한 적용)**: API가 DB에 접속하는 계정은 모든 테이블을 조회할 수 있습니다. 강의 검색에 필요한 테이블은 `courses`뿐입니다. 그런데 API는 같은 계정으로 로그인과 신청 조회도 처리합니다. 그래서 강의 검색에 최소 권한을 적용하려면 `courses`만 조회할 수 있는 DB 계정을 따로 만들어야 합니다. 최소 권한을 적용해도 결함 6은 코드에 남습니다. 최소 권한을 적용하면 SQL 인젝션이 성공했을 때 공격자가 읽을 수 있는 테이블이 `courses` 하나로 줄어듭니다(피해 범위).
+**이 PR에서 하지 않는 것 (DB 계정에 최소 권한 적용)**: API가 DB에 접속하는 계정은 모든 테이블을 조회할 수 있습니다. 강의 검색에 필요한 테이블은 `courses`뿐입니다. 그런데 API는 같은 계정으로 로그인과 신청 조회도 처리합니다. 그래서 강의 검색에 최소 권한을 적용하려면 `courses` 테이블만 조회 가능한 DB 계정을 따로 만들어야 합니다. 최소 권한을 적용해도 결함 6은 코드에 남습니다. 최소 권한을 적용하면 SQL 인젝션이 성공했을 때 공격자가 조회할 수 있는 테이블이 `courses` 하나로 줄어듭니다(피해 범위).
 
 ### 4.2 적용한 조치
 
