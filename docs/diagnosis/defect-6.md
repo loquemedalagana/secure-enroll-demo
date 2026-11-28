@@ -6,7 +6,7 @@
 | 경로 | `GET /courses?q=` (공개 경로) |
 | 분류 | OWASP Top 10 2025 A05 Injection / CWE-89 (SQL 인젝션) |
 | 위험도 | 높음 |
-| 해당 구성 요소 | 객체. 강의 검색이 읽어야 하는 테이블은 `courses`뿐입니다. 결함 상태에서는 공격자가 검색어에 넣은 SQL로 다른 객체(사용자 테이블, 신청 테이블)까지 읽을 수 있습니다. 시행 지점(PEP)인 Guard는 정상으로 동작합니다 |
+| 해당 구성 요소 | 객체. 강의 검색이 조회해야 하는 테이블은 `courses`뿐입니다. 결함 상태에서는 공격자가 검색어에 넣은 SQL로 다른 객체(사용자 테이블, 신청 테이블)까지 읽을 수 있습니다. 시행 지점(PEP)인 Guard는 정상으로 동작합니다 |
 | 상태 | 조치 완료 (`v2-fix-6`) |
 
 ## 1. 요약
@@ -20,7 +20,7 @@
 | 높이는 쪽 | 인증이 필요 없습니다. 강의 검색은 공개 경로입니다 |
 | 높이는 쪽 | 공격자는 요청 한 번으로 테이블 하나의 모든 행을 읽을 수 있습니다. 2절에서 사용자 테이블을 읽은 요청의 응답에는 계정 5개의 비밀번호 해시가, 신청 테이블을 읽은 요청의 응답에는 신청 3건의 전화번호가 들어 있습니다 |
 | 높이는 쪽 | API는 이 요청에 200으로 응답하고, 응답의 필드(`id`, `title`)도 강의 목록과 같습니다. 그래서 상태 코드와 필드 이름만으로는 공격인지 알 수 없습니다 |
-| 높이는 쪽 | API가 DB에 접속하는 계정이 모든 테이블을 읽을 수 있습니다. 강의 검색에 필요한 테이블은 `courses`뿐입니다 |
+| 높이는 쪽 | API가 DB에 접속하는 계정이 모든 테이블을 조회할 수 있습니다. 강의 검색에 필요한 테이블은 `courses`뿐입니다 |
 | 낮추는 쪽 | 응답에 포함된 비밀번호는 원문이 아니라 scrypt 해시입니다. 공격자가 원문을 알아내려면 해시마다 따로 비밀번호를 대입해야 합니다 |
 | 낮추는 쪽 | 이 보고서는 공격자가 검색어로 다른 테이블을 읽을 수 있다는 것(기밀성 침해)만 확인했습니다. 검색어로 데이터를 변경하거나 삭제할 수 있는지는 확인하지 않았습니다 |
 
@@ -150,8 +150,8 @@ flowchart LR
 ```
 
 - 빨간색 상자는 API의 강의 검색과, 강의 검색의 쿼리가 조회하는 `users` 테이블과 `enrollments` 테이블을 나타냅니다.
-- 빨간색 화살표는 검색어에 포함된 `UNION SELECT`가 `users` 테이블과 `enrollments` 테이블을 읽는 흐름을 나타냅니다.
-- 초록색 상자는 정상으로 동작하는 Guard와, 강의 검색이 읽는 `courses` 테이블을 나타냅니다.
+- 빨간색 화살표는 검색어에 포함된 `UNION SELECT`가 `users` 테이블과 `enrollments` 테이블을 조회하는 흐름을 나타냅니다.
+- 초록색 상자는 정상으로 동작하는 Guard와, 강의 검색이 조회하는 `courses` 테이블을 나타냅니다.
 
 강의 목록은 의도한 공개 경로입니다. 강의 목록 핸들러에 `@Public()`이 붙어 있어서([`courses/courses.controller.ts` 12행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.controller.ts#L12)), Guard는 토큰 확인을 건너뛰고 요청을 통과시킵니다. Guard의 이 동작은 정상입니다.
 
@@ -219,8 +219,8 @@ flowchart LR
 ```
 
 - 빨간색 상자는 API의 강의 검색과, 강의 검색의 쿼리가 조회하는 `users` 테이블과 `enrollments` 테이블을 나타냅니다. 강의 검색은 검색어를 SQL 문자열에 포함하여 `$queryRawUnsafe`로 실행합니다.
-- 빨간색 화살표는 결함 상태에서 강의 검색이 `users` 테이블의 비밀번호 해시와 `enrollments` 테이블의 전화번호를 읽는 흐름을 나타냅니다.
-- 초록색 상자는 강의 검색이 읽는 `courses` 테이블을 나타냅니다.
+- 빨간색 화살표는 결함 상태에서 강의 검색이 `users` 테이블의 비밀번호 해시와 `enrollments` 테이블의 전화번호를 조회하는 흐름을 나타냅니다.
+- 초록색 상자는 강의 검색이 조회하는 `courses` 테이블을 나타냅니다.
 - 파란색 상자는 테스트를 나타냅니다.
 
 | 테스트 | 보내는 검색어 | 개발 관점: 무엇을 확인하나 | 보안 관점: 무엇을 지키나 |
@@ -254,7 +254,7 @@ flowchart LR
 | 시행 (PEP) | 정상으로 동작합니다. 강의 목록 핸들러에 `@Public()`이 붙어 있어서, 인증 Guard와 인가 Guard는 `isPublic()`이 `true`를 반환하는 이 요청을 통과시킵니다 | [`courses/courses.controller.ts` 12행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.controller.ts#L12), [`auth/auth.guard.ts` 18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/auth/auth.guard.ts#L18), [`authz/authz.guard.ts` 27행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/authz.guard.ts#L27) |
 | 판단 (PE) | 인가 Guard가 27행에서 `true`를 반환해서 `can()`을 호출하는 59행은 실행되지 않습니다. 공개 경로이므로 의도한 동작입니다 | [`authz/authz.guard.ts` 59행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/authz.guard.ts#L59) |
 
-결함 1과 결함 2는 시행 지점(PEP)인 Guard에 결함이 있었습니다. 결함 1에서는 관리자 컨트롤러에 Guard가 적용되지 않았고, 결함 2에서는 Guard가 토큰 확인을 건너뛰었습니다. 결함 6에서는 Guard가 정상으로 동작합니다. Guard는 요청이 라우팅된 핸들러에 붙은 `@Public`과 `@Authorize`를 읽어 요청을 통과시킬지 판단합니다. 핸들러가 실행하는 쿼리가 어느 테이블을 읽는지는 확인하지 않습니다. 신청 한 건 조회(`GET /enrollments/:id`)에서 `can()`은 신청자, 담당 강사, 관리자의 요청만 허용합니다([`authz/policy.ts` 32~37행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/policy.ts#L32-L37)). 그런데 공격자는 신청 테이블에 저장된 전화번호를 공개 경로인 강의 검색으로 읽을 수 있습니다.
+결함 1과 결함 2는 시행 지점(PEP)인 Guard에 결함이 있었습니다. 결함 1에서는 관리자 컨트롤러에 Guard가 적용되지 않았고, 결함 2에서는 Guard가 토큰 확인을 건너뛰었습니다. 결함 6에서는 Guard가 정상으로 동작합니다. Guard는 요청이 라우팅된 핸들러에 붙은 `@Public`과 `@Authorize`를 읽어 요청을 통과시킬지 판단합니다. 핸들러가 실행하는 쿼리가 어느 테이블을 조회하는지는 확인하지 않습니다. 신청 한 건 조회(`GET /enrollments/:id`)에서 `can()`은 신청자, 담당 강사, 관리자의 요청만 허용합니다([`authz/policy.ts` 32~37행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/authz/policy.ts#L32-L37)). 그런데 공격자는 신청 테이블에 저장된 전화번호를 공개 경로인 강의 검색으로 읽을 수 있습니다.
 
 ## 4. 조치
 
@@ -421,7 +421,7 @@ this.prisma.$queryRaw`… ILIKE ${`%${q}%`} …`       // 방안 2: 쿼리의 �
 
 - 코드에 raw 쿼리가 남습니다. `search()`의 `$queryRaw`를 `$queryRawUnsafe`로 되돌리면 SQL 인젝션 취약점이 다시 생깁니다. `$queryRawUnsafe`로 되돌린 코드에서는 3.4절의 테스트 5건("강의 검색 1~5")이 실패하고, CI의 `api` 잡이 실패합니다. `search()` 위에는 `$queryRawUnsafe`로 바꾸지 않는다는 주석을 달았습니다([`courses/courses.service.ts` 17행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/src/courses/courses.service.ts#L17)).
 - 검색어의 `%`와 `_`는 와일드카드로 동작합니다. API는 널 바이트가 포함된 검색어에 500으로 응답합니다. `q`를 두 번 보내면 API는 두 값을 쉼표로 이은 문자열로 검색합니다. 세 가지 동작은 수정 태그(`v2-fix-6`)의 코드에 남아 있고, 수정 태그 뒤의 커밋에서 고쳤습니다(4.3절).
-- API가 DB에 접속하는 계정은 조치 뒤에도 모든 테이블을 읽을 수 있습니다.
+- API가 DB에 접속하는 계정은 조치 뒤에도 모든 테이블을 조회할 수 있습니다.
 
 **채택하지 않은 대안 (클라이언트 측 입력값 검증)**: 웹의 검색 화면이 브라우저에서 작은따옴표가 포함된 검색어를 보내지 않게 하는 방법입니다. 그런데 공격자는 검색 화면을 거치지 않고 `curl`이나 스크립트로 API에 직접 요청할 수 있습니다.
 
@@ -455,7 +455,7 @@ flowchart LR
 
 **채택하지 않은 대안 (검색어에서 글자나 단어를 걸러 내기)**: API가 `'`, `--`, `UNION`이 포함된 검색어를 거부하는 방법입니다. 이 방법을 쓰면 사용자는 제목에 작은따옴표가 포함된 강의를 검색할 수 없습니다. 거부할 글자와 단어의 목록에 없는 표기로 쓴 검색어는 API가 거부하지 못합니다. API가 쿼리와 검색어를 문자열 하나로 만들어 DB에 보내는 원인도 그대로 남습니다.
 
-**이 PR에서 하지 않는 것 (DB 계정에 최소 권한 적용)**: API가 DB에 접속하는 계정은 모든 테이블을 읽을 수 있습니다. 강의 검색에 필요한 테이블은 `courses`뿐입니다. 그런데 API는 같은 계정으로 로그인과 신청 조회도 처리합니다. 그래서 강의 검색에 최소 권한을 적용하려면 `courses`만 읽을 수 있는 DB 계정을 따로 만들어야 합니다. 최소 권한을 적용해도 결함 6은 코드에 남습니다. 최소 권한을 적용하면 SQL 인젝션이 성공했을 때 공격자가 읽을 수 있는 테이블이 `courses` 하나로 줄어듭니다(피해 범위).
+**이 PR에서 하지 않는 것 (DB 계정에 최소 권한 적용)**: API가 DB에 접속하는 계정은 모든 테이블을 조회할 수 있습니다. 강의 검색에 필요한 테이블은 `courses`뿐입니다. 그런데 API는 같은 계정으로 로그인과 신청 조회도 처리합니다. 그래서 강의 검색에 최소 권한을 적용하려면 `courses`만 조회할 수 있는 DB 계정을 따로 만들어야 합니다. 최소 권한을 적용해도 결함 6은 코드에 남습니다. 최소 권한을 적용하면 SQL 인젝션이 성공했을 때 공격자가 읽을 수 있는 테이블이 `courses` 하나로 줄어듭니다(피해 범위).
 
 ### 4.2 적용한 조치
 
@@ -502,7 +502,7 @@ flowchart LR
   linkStyle 2 stroke:#0F6E56,stroke-width:2px
 ```
 
-3절의 그림에 있던 빨간색 화살표 두 개(강의 검색에서 `users`와 `enrollments`로 가는 화살표)가 이 그림에는 없습니다. 검색어에 무엇이 들어 있든 DB가 실행하는 쿼리는 `courses` 테이블을 읽는 `SELECT` 하나입니다.
+3절의 그림에 있던 빨간색 화살표 두 개(강의 검색에서 `users`와 `enrollments`로 가는 화살표)가 이 그림에는 없습니다. 검색어에 무엇이 들어 있든 DB가 실행하는 쿼리는 `courses` 테이블을 조회하는 `SELECT` 하나입니다.
 
 ### 4.3 수정 뒤에 추가한 것
 
