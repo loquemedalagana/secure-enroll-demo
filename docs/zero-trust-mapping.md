@@ -1,6 +1,10 @@
 # 제로 트러스트 매핑: PDP/PEP로 읽는 접근통제 구조
 
 > 이 문서는 `fixed` 브랜치의 접근통제 구조를 NIST SP 800-207의 논리 구성요소에 대응시킨 **설계 해설**입니다. 해당하는 것과 해당하지 않는 것을 구분해 적었습니다.
+>
+> 이 문서의 파일 경로에서 `apps/web/`을 뺀 경로가 `fixed` 브랜치의 경로입니다(예: [`lib/policy.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/policy.ts)). `apps/web/lib/policy.ts`와 `apps/web/lib/data.ts`는 `main`에서 커밋 [`faebbef`](https://github.com/loquemedalagana/secure-enroll-demo/commit/faebbef)로 삭제했습니다.
+>
+> v2에서는 시행 지점(PEP)과 판단(PE)이 API에 있습니다. 시행 지점(PEP)은 인증 Guard([`apps/api/src/auth/auth.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/auth/auth.guard.ts))와 인가 Guard([`apps/api/src/authz/authz.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/authz/authz.guard.ts))입니다. 판단(PE)은 [`apps/api/src/authz/policy.ts` 25행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/authz/policy.ts#L25)의 `can()`입니다.
 
 ## 1. 요청 처리 흐름
 
@@ -45,7 +49,7 @@ flowchart TD
 | 800-207 | 이 데모에서 | 위치 | 대응의 한계 |
 |---|---|---|---|
 | **PE** (접근 허용 여부 결정) | `can()` — 기본 거부, 역할(RBAC)과 소유자·담당 강사(ABAC)로 판단 | `apps/web/lib/policy.ts` | 입력이 역할·소유 관계뿐. 신뢰 점수나 위협 정보를 쓰지 않음 |
-| **PA** (세션 토큰 발급, 경로 설정·종료) | 로그인 시 서명 세션 쿠키 발급. 가장 가까운 대응일 뿐 | `apps/web/app/api/login/route.ts`, `apps/web/lib/session.ts` | 발급만 하고 종료·폐기·재평가가 없음 |
+| **PA** (세션 토큰 발급, 경로 설정·종료) | PA에 가장 가까운 것은 Next.js 서버의 `POST /api/login`입니다. Next.js 서버는 로그인 요청에 응답할 때 토큰이 포함된 쿠키(`session`)를 설정합니다. 토큰은 [`createSession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/session.ts#L35)이 HMAC으로 서명한 값입니다 | `apps/web/app/api/login/route.ts`, `apps/web/lib/session.ts` | 발급만 하고 종료·폐기·재평가가 없음 |
 | **PEP** (결정의 시행) | 각 진입점이 `getSession()`으로 재검증하고 `can()` 결과를 적용. API는 401/403, 페이지는 리다이렉트와 안내 화면. 미들웨어는 보조 | `apps/web/app/api/**`, `apps/web/app/admin`, `apps/web/app/enrollments`, `apps/web/middleware.ts` | 앱 프로세스 안에 있음. 네트워크 계층의 시행 지점은 `k8s/` 구성에만 있음(5절) |
 | 판단 입력(data sources) | 세션 클레임(`uid`, `role`)과 리소스 속성(`ownerId`, `instructorId`) | `apps/web/lib/session.ts`, `apps/web/lib/data.ts` | 리소스 속성은 호출 측이 채워서 `can()`에 넘김 |
 
@@ -71,7 +75,7 @@ flowchart TD
 
 | 속성 | 의미 | 이 데모에서 | 어디서 오나 |
 |---|---|---|---|
-| 주체 | 요청하는 능동적 존재(사용자, 프로세스) | `uid`, `role` | 서명된 세션 쿠키(`apps/web/lib/session.ts`) |
+| 주체 | 요청하는 능동적 존재(사용자, 프로세스) | `uid`, `role` | [`verifySession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/session.ts#L42-L55)은 `session` 쿠키에 포함된 토큰의 서명(47행)과 만료(50행)를 확인한 뒤에 `uid`, `role`, `exp`가 포함된 페이로드를 반환합니다 |
 | 객체 | 접근 대상이 되는 수동적 존재(레코드, 파일) | 신청의 `ownerId`, 강의의 `instructorId` | 데이터(`apps/web/lib/data.ts`)에서 핸들러가 채워 넘김 |
 | 환경 | 접근이 일어나는 맥락(시간, 위치, 기기) | 없음 | — |
 
@@ -160,6 +164,6 @@ flowchart TD
 
 ## 6. 검증 근거
 
-`npm test`로 29건을 실행해 모두 통과했습니다(정책 단위 16건 + 권한 매트릭스 10건 + 로그인 CSRF 방어 3건). 로그인 CSRF 방어 3건은 로그인 경로(`POST /api/login`)가 `Content-Type`이 `application/json`이 아닌 요청에 415로, 다른 출처에서 보낸 요청에 403으로 응답하는지 확인합니다. 415와 403 응답에 세션 쿠키가 없는지도 확인합니다. 로그인 경로는 `can()`의 판단 입력인 세션을 발급하므로, 인증 쪽의 테스트 3건도 6절에 함께 적었습니다. 권한 매트릭스 10건은 앱이 다음과 같이 응답하는지 확인합니다. 비로그인 요청에는 401로 응답합니다. 학생과 강사가 관리자 API에 보낸 요청에는 403으로 응답합니다. 학생이 다른 사용자의 신청을 조회하면 403으로, 본인의 신청을 조회하면 200으로 응답합니다. 강사가 다른 강사의 강의에 들어온 신청을 조회하면 403으로, 담당 강의의 신청을 조회하면 200으로 응답합니다. 관리자가 관리자 API와 다른 사용자의 신청을 조회하면 200으로 응답합니다.
+`fixed` 브랜치에서 `npm test`로 29건을 실행해 모두 통과했습니다(정책 단위 16건 + 권한 매트릭스 10건 + 로그인 CSRF 방어 3건). 로그인 CSRF 방어 3건은 로그인 경로(`POST /api/login`)가 `Content-Type`이 `application/json`이 아닌 요청에 415로, 다른 출처에서 보낸 요청에 403으로 응답하는지 확인합니다. 415와 403 응답에 `Set-Cookie` 헤더가 없는지도 확인합니다. Next.js 서버는 로그인 요청을 거부할 때 토큰이 포함된 쿠키(`session`)를 설정하면 안 됩니다. `session` 쿠키를 설정하면 공격자는 피해자를 공격자의 계정에 로그인시켜 주체 속성(`uid`, `role`)의 무결성을 침해할 수 있습니다(로그인 CSRF). 로그인 경로는 `can()`의 판단 입력인 세션을 발급하므로, 인증 쪽의 테스트 3건도 6절에 함께 적었습니다. 권한 매트릭스 10건은 앱이 다음과 같이 응답하는지 확인합니다. 비로그인 요청에는 401로 응답합니다. 학생과 강사가 관리자 API에 보낸 요청에는 403으로 응답합니다. 학생이 다른 사용자의 신청을 조회하면 403으로, 본인의 신청을 조회하면 200으로 응답합니다. 강사가 다른 강사의 강의에 들어온 신청을 조회하면 403으로, 담당 강의의 신청을 조회하면 200으로 응답합니다. 관리자가 관리자 API와 다른 사용자의 신청을 조회하면 200으로 응답합니다.
 
 네트워크 계층은 `node k8s/verify/run.mjs`로 확인했습니다. 정책 전 기준선 4건, 정책 후 두 계층 매트릭스 10건, Hubble 차단 기록 4건이 로컬과 GitHub Actions 러너에서 모두 기댓값과 일치했습니다(2026-11-15).
