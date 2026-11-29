@@ -22,7 +22,7 @@ function login(body) {
   });
 }
 
-test('로그인: API는 올바른 비밀번호에 200으로 응답하고, 페이로드의 sub는 로그인한 사용자의 id이며, 응답의 Cache-Control은 no-store임', async () => {
+test('로그인: API는 아이디와 비밀번호를 올바르게 입력한 로그인 요청에 200으로 응답하고, 페이로드의 sub는 로그인한 사용자의 id이며, 응답의 Cache-Control은 no-store임', async () => {
   const res = await login({ username: 'student1', password: 'student1-pass' });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('cache-control'), 'no-store');
@@ -32,7 +32,7 @@ test('로그인: API는 올바른 비밀번호에 200으로 응답하고, 페이
   assert.equal(verifyToken(body.token, TOKEN_SECRET)?.sub, 'u1');
 });
 
-test('로그인: API는 잘못 입력한 비밀번호와 존재하지 않는 아이디에 같은 401로 응답함', async () => {
+test('로그인: API는 비밀번호를 잘못 입력한 로그인 요청과 존재하지 않는 아이디로 보낸 로그인 요청에 같은 401로 응답함', async () => {
   const wrong = await login({ username: 'student1', password: 'student2-pass' });
   const unknown = await login({ username: 'nobody', password: 'student1-pass' });
   assert.equal(wrong.status, 401);
