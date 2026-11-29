@@ -14,14 +14,14 @@
 
 | 구성 | 위치 | 상태 |
 |---|---|---|
-| 웹 (Next.js 14) | `apps/web` | v1의 앱 그대로입니다. 인메모리 데이터로 동작하고 아직 API를 호출하지 않습니다 |
-| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 134건 |
+| 웹 (Next.js 14) | `apps/web` | Next.js 서버가 로그인 요청에 포함된 아이디와 비밀번호를 API에 보내고, 신청 조회도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. 린트(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`를 사용한 곳을 오류로 보고합니다. 테스트 14건 |
+| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 138건 |
 | DB (PostgreSQL 18) | `compose.yaml`, `apps/api/prisma` | Prisma 마이그레이션과 더미 시드 |
-| CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현 |
+| CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현. 결함 4는 Next.js 서버도 띄움 |
 | 네트워크 정책 | `k8s/` | kind와 Cilium으로 웹 앱에 적용해 검증 |
-| v2의 의도된 결함 | [docs/v2-defects.md](docs/v2-defects.md) | 8개 중 5개를 다뤘습니다. 진단 보고서: [결함 1](docs/diagnosis/defect-1.md), [결함 2](docs/diagnosis/defect-2.md), [결함 3](docs/diagnosis/defect-3.md), [결함 6](docs/diagnosis/defect-6.md), [결함 8](docs/diagnosis/defect-8.md) |
+| v2의 의도된 결함 | [docs/v2-defects.md](docs/v2-defects.md) | 8개 중 6개를 다뤘습니다. 진단 보고서: [결함 1](docs/diagnosis/defect-1.md), [결함 2](docs/diagnosis/defect-2.md), [결함 3](docs/diagnosis/defect-3.md), [결함 4](docs/diagnosis/defect-4.md), [결함 6](docs/diagnosis/defect-6.md), [결함 8](docs/diagnosis/defect-8.md) |
 
-다음 순서는 웹과 API 연결입니다.
+다음 순서는 `v2/09-web-enroll`(웹의 신청하기와 취소, 결함 5·7)입니다.
 
 ### API의 권한 표
 
@@ -72,7 +72,7 @@ git diff vulnerable fixed -- app lib middleware.ts   # 인가 구조가 어떻�
 git diff vulnerable fixed -- tests                   # 무엇으로 검증했는지
 ```
 
-v2의 결함은 결함 태그(`v2-defect-N`)와 수정 태그(`v2-fix-N`) 한 쌍으로 확인합니다. 지금은 결함 1~3, 6, 8의 태그가 있습니다. 결함 하나를 다루는 PR에서 태그 한 쌍을 추가합니다.
+v2의 결함은 결함 태그(`v2-defect-N`)와 수정 태그(`v2-fix-N`) 한 쌍으로 확인합니다. 지금은 결함 1~4, 6, 8의 태그가 있습니다. 결함 하나를 다루는 PR에서 태그 한 쌍을 추가합니다.
 ```bash
 git diff v2-defect-N v2-fix-N -- apps                # 결함 N을 어떻게 고쳤는지
 git checkout v2-defect-N                             # 결함 N의 상태 재현
@@ -104,13 +104,14 @@ npm start                          # http://127.0.0.1:4000/health/ready
 ```
 
 ### 웹 (`apps/web`)
-Node 22.18 이상이 필요합니다(정책 단위 테스트가 TypeScript 파일을 직접 불러옵니다). CI는 Node 24를 씁니다.
+Docker와 Node 24가 필요합니다. 웹 테스트는 API와 Next.js 서버를 띄우므로, 먼저 위의 API 절대로 `apps/api`를 빌드하고 DB에 마이그레이션과 시드를 적용합니다.
 ```bash
 cd apps/web
 cp .env.example .env.local
 npm ci
+npm run lint    # oxlint. 규칙은 .oxlintrc.json
 npm run build
-npm test        # vulnerable: 13건 중 4건 실패가 정상(권한 매트릭스) / fixed: 29건 통과
+npm test        # 14건. 테스트가 API와 Next.js 서버를 띄운다
 npm run dev     # 수동 확인
 ```
 
@@ -135,8 +136,8 @@ npm run dev     # 수동 확인
 - 미들웨어는 로그인 여부만 확인할 수 있고, 요청한 리소스의 소유자가 누구인지는 알 수 없습니다.
 
 ### 재발 방지 설계
-- 인가 판단은 `apps/web/lib/policy.ts`의 `can()` 한 곳에서만 합니다. `can()`은 역할(RBAC)과 소유자·담당 강사(ABAC)를 비교해, 허용 규칙에 해당하는 요청만 허용하고 그 밖의 요청은 거부합니다.
-- 모든 핸들러와 서버 컴포넌트는 `apps/web/lib/auth.ts`의 `getSession()`으로 세션을 직접 다시 검증합니다. API는 세션이 없으면 401, `can()`이 거부하면 403을 반환합니다. 페이지는 비로그인이면 로그인 화면으로 리다이렉트하고, 권한이 없으면 안내 화면을 보여줍니다.
+- 인가 판단은 `fixed` 브랜치의 [`lib/policy.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/policy.ts)의 `can()` 한 곳에서만 합니다. `can()`은 역할(RBAC)과 소유자·담당 강사(ABAC)를 비교해, 허용 규칙에 해당하는 요청만 허용하고 그 밖의 요청은 거부합니다.
+- 모든 핸들러와 서버 컴포넌트는 [`lib/auth.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/auth.ts)의 `getSession()`으로 세션을 직접 다시 검증합니다. API는 세션이 없으면 401, `can()`이 거부하면 403을 반환합니다. 페이지는 비로그인이면 로그인 화면으로 리다이렉트하고, 권한이 없으면 안내 화면을 보여줍니다.
 - 미들웨어는 보조 수단으로 남겨 두었습니다. 미들웨어는 세션이 없는 요청에 핸들러보다 먼저 응답합니다. API 경로에는 401로 응답하고, 페이지는 로그인 화면으로 리다이렉트합니다.
 - 이 구조가 제로 트러스트의 정책 결정 지점(PDP)과 정책 시행 지점(PEP)에 어떻게 해당하는지는 다음 문서에 적었습니다: [docs/zero-trust-mapping.md](docs/zero-trust-mapping.md)
 
