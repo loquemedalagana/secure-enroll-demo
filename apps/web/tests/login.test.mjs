@@ -20,20 +20,20 @@ before(async () => {
 
 after(() => servers?.stop());
 
-test('Next.js 서버는 Content-Type이 text/plain인 로그인 요청에 415로 응답하고 쿠키를 설정하지 않음', async () => {
+test('로그인 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 로그인 요청에 415로 응답하고 쿠키를 설정하지 않음', async () => {
   // 다른 사이트의 <form enctype="text/plain">이 만들 수 있는 요청
   const res = await login({ 'content-type': 'text/plain' });
   assert.equal(res.status, 415);
   assert.equal(res.headers.get('set-cookie'), null);
 });
 
-test('Next.js 서버는 Origin 헤더가 https://evil.example인 로그인 요청에 403으로 응답하고 쿠키를 설정하지 않음', async () => {
+test('로그인 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소(Next.js 서버의 주소)와 다른 로그인 요청에 403으로 응답하고 쿠키를 설정하지 않음', async () => {
   const res = await login({ 'content-type': 'application/json', origin: 'https://evil.example' });
   assert.equal(res.status, 403);
   assert.equal(res.headers.get('set-cookie'), null);
 });
 
-test('Next.js 서버는 Origin 헤더가 Next.js 서버의 주소인 로그인 요청에 200으로 응답함', async () => {
+test('로그인 CSRF 방어: Next.js 서버는 Origin 헤더의 주소가 Host 헤더의 주소(Next.js 서버의 주소)와 같은 로그인 요청에 200으로 응답함', async () => {
   const res = await login({ 'content-type': 'application/json', origin: BASE });
   assert.equal(res.status, 200);
 });
