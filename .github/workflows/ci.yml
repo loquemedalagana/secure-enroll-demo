@@ -9,7 +9,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# 기본 토큰 권한은 모두 끄고, 잡마다 필요한 만큼만 연다.
+# 기본 토큰 권한은 모두 끄고, job마다 필요한 만큼만 연다.
 permissions: {}
 
 concurrency:
@@ -17,13 +17,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 웹(Next.js): 빌드와 테스트.
+  # 웹(Next.js): 빌드와 테스트. 테스트는 러너 안의 PostgreSQL에 연결한 API와 Next.js 서버를 띄우고 Next.js 서버에 HTTP 요청을 보낸다.
   web:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
-    # 이 잡의 명령은 모두 apps/web에서 실행한다.
+    services:
+      postgres:
+        # api job, 로컬 compose.yaml과 같은 이미지·다이제스트다.
+        image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: enroll
+          # 러너와 함께 사라지는 DB의 더미 값이다. 저장소 시크릿이 아니다.
+          POSTGRES_PASSWORD: dummy-ci-only
+          POSTGRES_DB: enroll
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U enroll -d enroll"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgresql://enroll:dummy-ci-only@127.0.0.1:5432/enroll
+      # 토큰 서명 키. 러너 안에서만 쓰는 더미 값이다. 저장소 시크릿이 아니다.
+      TOKEN_SECRET: dummy-ci-only-token-secret-000000000
+    # working-directory를 따로 적지 않은 단계의 명령은 apps/web에서 실행한다.
     defaults:
       run:
         working-directory: apps/web
@@ -37,6 +57,16 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      # Next.js 서버는 로그인과 신청 조회를 API에 보낸다. 그래서 웹의 테스트를 실행하기 전에 API를 빌드하고 DB에 마이그레이션과 시드를 적용한다.
+      # 의존성의 설치 스크립트는 실행하지 않는다(api job과 같다).
+      - name: API 준비
+        working-directory: apps/api
+        run: |
+          npm ci --ignore-scripts
+          npm run db:generate
+          npm run build
+          npm run db:migrate
+          npm run db:seed
       - run: npm ci
       - run: npm run build
       - run: npm test 2>&1 | tee "$RUNNER_TEMP/test-output.txt"
@@ -139,6 +169,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # actions/checkout은 기본으로 마지막 커밋 하나만 내려받는다. k8s/up.sh는 git archive로 APP_COMMIT 커밋의 apps/web을 꺼낸다.
+          # 러너에 APP_COMMIT 커밋이 있어야 하므로, fetch-depth: 0으로 저장소의 모든 커밋을 내려받는다.
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24

@@ -86,7 +86,7 @@ git checkout v2-defect-N                             # 결함 N의 상태 재현
 ## 인가의 전제: 세션 무결성 (두 브랜치 공통)
 인가 판단은 세션이 위조되지 않았다는 것을 전제로 합니다. 그래서 세션을 위조할 수 없도록 인증을 보강했습니다. 의도된 결함과 무관하므로 두 브랜치에 똑같이 들어 있습니다.
 - `SESSION_SECRET`이 없으면 공개된 기본값으로 서명하지 않고 실패합니다(세션 위조 방지).
-- 로그인은 `application/json` request body만 받고(415), 다른 출처의 요청은 거부합니다(403). 다른 사이트의 폼으로 피해자를 공격자 계정에 로그인시키는 로그인 CSRF를 방어합니다. 회귀 테스트: `apps/web/tests/login.test.mjs`
+- 로그인은 `application/json` request body만 받고(415), 다른 출처의 요청은 거부합니다(403). 다른 사이트의 폼으로 피해자를 공격자 계정에 로그인시키는 로그인 CSRF를 방어합니다. 테스트: `apps/web/tests/login.test.mjs`
 
 ## 실행
 
@@ -146,7 +146,7 @@ npm run dev     # 수동 확인
 
 | 요청 | 응답 |
 |---|---|
-| 서명을 변조한 세션 쿠키로 신청 조회 | 401 `{"error":"unauthorized"}` |
+| 서명을 변조한 토큰이 포함된 쿠키(`session`)로 신청 조회 | 401 `{"error":"unauthorized"}` |
 | 존재하지 않는 신청 id | 404 `{"error":"not found"}` |
 | 형식이 잘못된 JSON으로 로그인 | 401 `{"error":"invalid credentials"}` |
 | 존재하지 않는 페이지·API 경로 | 404 |
@@ -158,10 +158,12 @@ npm run dev     # 수동 확인
 ### 구성
 | 이름 | 역할 |
 |---|---|
-| `enroll-app` | 이 저장소의 앱 (`k8s/Dockerfile`로 빌드) |
+| `enroll-app` | 커밋 [`a01429e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a01429e)의 `apps/web` (`k8s/Dockerfile`로 빌드) |
 | `gateway` | 앱에 접근이 허용된 유일한 출발지 |
 | `bystander` | 같은 네임스페이스에 있지만 허용되지 않은 출발지 |
 | `outsider` | 정책이 없는 다른 네임스페이스의 출발지 |
+
+지금 `main`의 `apps/web`은 로그인 요청에 포함된 아이디와 비밀번호를 API에 보냅니다. kind 클러스터에는 API와 DB를 올리지 않았습니다. 그래서 `k8s/up.sh`는 API에 요청을 보내지 않는 커밋 `a01429e`의 `apps/web`으로 `enroll-app`의 이미지를 빌드합니다.
 
 ```mermaid
 flowchart LR

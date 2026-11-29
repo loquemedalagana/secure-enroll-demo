@@ -13,6 +13,7 @@ finish(
     { request: `GET ${path} (토큰 없음)`, result: describe(anonymous) },
     { request: `GET ${path} (학생 토큰)`, result: describe(student) },
   ],
-  // 관리자가 아닌 요청에 목록이 나오면 취약이다. 차단된 상태는 토큰 없음 401, 학생 403이다.
+  // 관리자가 아닌 요청에 목록이 나오면 취약이다.
+  // 수정 태그의 API는 토큰 없이 보낸 요청에 401로, 학생의 토큰으로 보낸 요청에 403으로 응답한다. 이 재현 스크립트는 API가 401과 403으로 응답하면 인증 누락 취약점이 없다고 판정하고 "판정: 양호"를 출력한다.
   anonymous.status === 200 || student.status === 200,
 );

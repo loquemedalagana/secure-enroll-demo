@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
-import { courses, enrollments } from '@/lib/data';
+import { requestApi, type Course, type Enrollment } from '@/lib/api';
 import { getSession } from '@/lib/auth';
-import { can } from '@/lib/policy';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,11 +8,14 @@ export default async function MyEnrollments() {
   const session = await getSession();
   if (!session) redirect('/login');
 
-  // 본인 신청만 노출 (신청자 기준)
-  const mine = enrollments.filter((e) => {
-    const course = courses.find((c) => c.id === e.courseId);
-    return e.userId === session.uid && can(session, 'enrollment:read', { ownerId: e.userId, instructorId: course?.instructorId ?? '' });
-  });
+  // API는 GET /enrollments에 요청한 사람이 조회할 수 있는 신청으로 응답한다.
+  const enrollments = await requestApi<Enrollment[]>('/enrollments', { token: session.token });
+  if (enrollments.status === 401) redirect('/login');
+  const courses = await requestApi<Course[]>('/courses');
+  const titleOf = (courseId: string) => (courses.status === 200 ? (courses.body ?? []) : []).find((c) => c.id === courseId)?.title;
+
+  // 내 신청 내역 화면은 응답에 포함된 신청 가운데 e.userId === session.uid인 신청만 보여 준다.
+  const mine = (enrollments.status === 200 ? (enrollments.body ?? []) : []).filter((e) => e.userId === session.uid);
 
   return (
     <main>
@@ -21,7 +23,7 @@ export default async function MyEnrollments() {
       <ul>
         {mine.map((e) => (
           <li key={e.id}>
-            {courses.find((c) => c.id === e.courseId)?.title} — <a href={`/api/enrollments/${e.id}`}>상세(JSON)</a>
+            {titleOf(e.courseId)} — <a href={`/api/enrollments/${e.id}`}>상세(JSON)</a>
           </li>
         ))}
       </ul>
