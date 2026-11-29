@@ -1,4 +1,4 @@
-// 로그인 CSRF 방어 테스트. API와 Next.js 서버를 띄우고 Next.js 서버에 HTTP 요청을 보낸다(앱 계층, L7).
+// 로그인 CSRF 방어와 쿠키 보안 속성 테스트. API와 Next.js 서버를 띄우고 Next.js 서버에 HTTP 요청을 보낸다(앱 계층, L7).
 // 실행 전에 할 일은 helpers.mjs의 첫 주석에 있다.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -36,4 +36,13 @@ test('로그인 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://e
 test('로그인 CSRF 방어: Next.js 서버는 Origin 헤더의 주소가 Host 헤더의 주소(Next.js 서버의 주소)와 같은 로그인 요청에 200으로 응답함', async () => {
   const res = await login({ 'content-type': 'application/json', origin: BASE });
   assert.equal(res.status, 200);
+});
+
+test('쿠키 보안 속성: Next.js 서버는 로그인 응답의 Set-Cookie 헤더에 HttpOnly 속성을 포함함', async () => {
+  const res = await login({ 'content-type': 'application/json' });
+  assert.equal(res.status, 200);
+  // 실패한 테스트의 출력에 토큰이 포함되지 않도록, 테스트는 Set-Cookie 헤더의 값을 비교하지 않고 속성의 이름만 확인한다.
+  const header = res.headers.getSetCookie().find((value) => value.startsWith('session=')) ?? '';
+  const names = header.split(';').slice(1).map((part) => part.trim().split('=')[0].toLowerCase());
+  assert.ok(names.includes('httponly'), 'Set-Cookie 헤더에 HttpOnly 속성이 없음');
 });
