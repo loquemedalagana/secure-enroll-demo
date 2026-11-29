@@ -2,6 +2,10 @@
 
 export type ApiResponse<T> = { status: number; body: T | null };
 
+// Enrollment과 Course는 API의 응답에 포함된 신청과 강의의 형식이다(apps/api의 EnrollmentView, CourseView).
+export type Enrollment = { id: string; userId: string; courseId: string; phone: string };
+export type Course = { id: string; title: string };
+
 type Options = { method?: 'GET' | 'POST' | 'DELETE'; token?: string; body?: unknown };
 
 // API의 주소는 환경 변수 API_BASE_URL에서 읽는다. 값이 없으면 Error를 던진다.

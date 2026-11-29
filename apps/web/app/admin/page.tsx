@@ -1,14 +1,19 @@
 import { redirect } from 'next/navigation';
-import { courses, enrollments, users } from '@/lib/data';
+import { requestApi, type Course, type Enrollment } from '@/lib/api';
 import { getSession } from '@/lib/auth';
-import { can } from '@/lib/policy';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AdminPage() {
   const session = await getSession();
   if (!session) redirect('/login');
-  if (!can(session, 'admin:read')) return <main><h1>403 접근 권한 없음</h1></main>;
+
+  // 전체 신청 목록 조회 가능 여부는 API가 판단한다. 요청한 사람이 관리자가 아니면 API는 403으로 응답한다.
+  const enrollments = await requestApi<Enrollment[]>('/admin/enrollments', { token: session.token });
+  if (enrollments.status === 401) redirect('/login');
+  if (enrollments.status !== 200) return <main><h1>403 접근 권한 없음</h1></main>;
+  const courses = await requestApi<Course[]>('/courses');
+  const titleOf = (courseId: string) => (courses.status === 200 ? (courses.body ?? []) : []).find((c) => c.id === courseId)?.title;
 
   return (
     <main>
@@ -18,11 +23,11 @@ export default async function AdminPage() {
           <tr><th>신청</th><th>사용자</th><th>강의</th><th>연락처</th></tr>
         </thead>
         <tbody>
-          {enrollments.map((e) => (
+          {(enrollments.body ?? []).map((e) => (
             <tr key={e.id}>
               <td>{e.id}</td>
-              <td>{users.find((u) => u.id === e.userId)?.username}</td>
-              <td>{courses.find((c) => c.id === e.courseId)?.title}</td>
+              <td>{e.userId}</td>
+              <td>{titleOf(e.courseId)}</td>
               <td>{e.phone}</td>
             </tr>
           ))}
