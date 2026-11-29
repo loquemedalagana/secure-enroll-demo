@@ -163,7 +163,7 @@ npm run dev     # 수동 확인
 | `bystander` | 같은 네임스페이스에 있지만 허용되지 않은 출발지 |
 | `outsider` | 정책이 없는 다른 네임스페이스의 출발지 |
 
-지금 `main`의 `apps/web`은 로그인할 때 API에 요청을 보냅니다. 이 클러스터에는 API와 DB를 올리지 않았습니다. 그래서 `k8s/up.sh`는 API에 요청을 보내지 않는 커밋 `a01429e`의 `apps/web`으로 `enroll-app`의 이미지를 빌드합니다.
+지금 `main`의 `apps/web`은 로그인 요청에 포함된 아이디와 비밀번호를 API에 보냅니다. kind 클러스터에는 API와 DB를 올리지 않았습니다. 그래서 `k8s/up.sh`는 API에 요청을 보내지 않는 커밋 `a01429e`의 `apps/web`으로 `enroll-app`의 이미지를 빌드합니다.
 
 ```mermaid
 flowchart LR

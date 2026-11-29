@@ -1,4 +1,4 @@
-// Next.js 서버가 API에 요청을 보낼 때 쓰는 함수다. Route Handler와 서버 컴포넌트가 이 함수를 호출한다.
+// Next.js 서버가 API에 요청을 보낼 때 쓰는 함수다. Route Handler와 서버 컴포넌트가 requestApi를 호출한다.
 
 export type ApiResponse<T> = { status: number; body: T | null };
 
@@ -12,7 +12,7 @@ function baseUrl(): string {
 }
 
 // path는 API의 경로다(예: '/auth/login').
-// token을 받으면 Authorization 헤더에 넣어 보낸다. 이 함수는 토큰의 형식을 읽지 않고 그대로 전달한다.
+// token을 받으면 Authorization 헤더에 넣어 보낸다. requestApi는 토큰의 형식을 읽지 않고 그대로 전달한다.
 // API가 응답하면 상태 코드와 JSON으로 읽은 response body를 반환한다.
 // API에 연결하지 못했거나 API가 5초 안에 응답하지 않으면 { status: 502, body: null }을 반환한다.
 export async function requestApi<T>(path: string, { method = 'GET', token, body }: Options = {}): Promise<ApiResponse<T>> {

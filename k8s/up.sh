@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 CLUSTER=enroll-lab
 CILIUM_VERSION=1.20.1
 # enroll-app의 이미지는 APP_COMMIT 커밋의 apps/web으로 빌드한다. APP_COMMIT 커밋의 apps/web은 API에 요청을 보내지 않는다.
-# 지금 main의 apps/web은 로그인할 때 API에 요청을 보내는데, 이 클러스터에는 API와 DB가 없다.
-# API와 DB를 이 클러스터에 올리면 APP_COMMIT을 지우고 다시 apps/web으로 빌드한다.
+# 지금 main의 apps/web은 로그인 요청에 포함된 아이디와 비밀번호를 API에 보낸다. kind 클러스터(enroll-lab)에는 API와 DB가 없다.
+# API와 DB를 kind 클러스터(enroll-lab)에 올리면 APP_COMMIT을 지우고 다시 apps/web으로 빌드한다.
 APP_COMMIT=a01429e61994aec923ce23725046d4ae87298330
 
 # git archive로 APP_COMMIT 커밋의 apps/web을 임시 폴더에 꺼낸다.
