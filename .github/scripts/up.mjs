@@ -1,7 +1,7 @@
 // 로컬에서 DB, API, Next.js 서버를 한 번에 띄운다. 끝낼 때는 Ctrl+C를 누른다.
 //
 // 사용법: node .github/scripts/up.mjs [앱이 있는 폴더]
-//   폴더를 주지 않으면 이 스크립트가 있는 저장소의 루트를 쓴다. 폴더를 주면 <폴더>/apps/api와 <폴더>/apps/web의 코드를 띄운다.
+//   폴더를 지정하지 않으면 이 스크립트가 있는 저장소의 루트를 쓴다. 폴더를 지정하면 <폴더>/apps/api와 <폴더>/apps/web의 코드를 띄운다.
 //   필요한 도구: docker, node, npm
 //
 // 스크립트는 다음 순서로 실행한다.
@@ -17,7 +17,7 @@
 // 화면에는 API의 요청 로그 줄에서 method, path, status 세 필드만 출력한다.
 // 결함이 있는 코드는 토큰과 비밀번호를 서버 로그에 기록할 수 있기 때문이다.
 //
-// startApi와 startWeb은 다른 스크립트가 import해서 쓸 수 있다. 두 함수는 설치와 빌드를 실행하지 않는다.
+// startApi와 startWeb은 다른 스크립트가 import해서 쓸 수 있고, 설치와 빌드를 실행하지 않는다.
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -28,7 +28,7 @@ import { parseEnv } from 'node:util';
 
 const HOST = '127.0.0.1';
 const WEB_PORT = 3000;
-// docker compose는 프로젝트 이름을 주지 않으면 compose.yaml이 있는 폴더의 이름을 쓴다.
+// docker compose는 프로젝트 이름을 지정하지 않으면 compose.yaml이 있는 폴더의 이름을 프로젝트 이름으로 쓴다.
 // 폴더의 이름이 달라도 같은 DB 컨테이너를 쓰도록 프로젝트 이름을 고정한다.
 const COMPOSE_PROJECT = 'secure-enroll-demo';
 
@@ -66,13 +66,13 @@ export function startWeb({ dir, port, env, logPath }) {
   });
 }
 
-// 서버를 띄우지 못하면 Error를 던진다. Error의 logPath에는 그 서버의 출력을 저장한 파일의 경로가 들어 있다.
+// start()는 서버를 띄우지 못하면 Error를 throw한다. Error의 logPath에는 띄우지 못한 서버의 출력을 저장한 파일의 경로가 들어 있다.
 async function start({ name, cwd, args, env, port, path, logPath }) {
-  // 다른 프로세스가 같은 포트에서 응답하면, 띄운 서버가 응답한 것으로 잘못 판단한다. 그래서 띄우기 전에 포트를 확인한다.
+  // 같은 포트에서 다른 프로세스가 응답하면, start()는 새로 띄운 서버가 응답했다고 오판한다. 그래서 서버를 띄우기 전에 포트를 확인한다.
   if (await isListening(port)) throw new Error(`${name}: 다른 프로세스가 ${port}번 포트를 쓰고 있습니다.`);
 
   const fd = openSync(logPath, 'a');
-  // 서버에는 PATH와 env의 환경 변수만 넘긴다. 셸의 다른 환경 변수는 넘기지 않는다.
+  // 서버 프로세스에는 PATH와 env의 환경 변수만 전달한다. 셸의 다른 환경 변수는 전달하지 않는다.
   const child = spawn(process.execPath, args, {
     cwd,
     env: { PATH: process.env.PATH, ...env },
@@ -121,7 +121,7 @@ function lastLines(text, count = 20) {
 
 // 여기부터는 이 파일을 직접 실행할 때만 쓰는 코드다.
 
-// 명령을 실행하고 끝날 때까지 기다린다. 명령이 실패하면 Error를 던진다. Error의 output에는 그 명령의 출력이 들어 있다.
+// 명령을 실행하고 끝날 때까지 기다린다. 명령이 실패하면 Error를 throw한다. Error의 output에는 실패한 명령의 출력이 들어 있다.
 function run(cwd, command, args, env = {}) {
   const result = spawnSync(command, args, { cwd, env: { ...process.env, ...env }, encoding: 'utf8' });
   if (result.status === 0) return;
@@ -137,7 +137,7 @@ function prepare(appDir, label, installArgs, steps, env) {
   for (const step of steps) run(appDir, 'npm', ['run', step], env);
 }
 
-// 파일에 새로 추가된 줄을 0.3초마다 읽어 onLine에 한 줄씩 넘긴다. 호출한 시점까지 파일에 있던 줄은 넘기지 않는다.
+// follow는 logPath 파일에 새로 추가된 줄을 0.3초마다 읽고, 줄마다 onLine을 호출한다. follow를 호출하기 전부터 파일에 있던 줄에는 onLine을 호출하지 않는다.
 function follow(logPath, onLine) {
   const fd = openSync(logPath, 'r');
   const buffer = Buffer.alloc(64 * 1024);
@@ -155,7 +155,7 @@ function follow(logPath, onLine) {
 }
 
 // API의 요청 로그는 요청 하나마다 JSON 한 줄이다(apps/api/src/common/request-log.ts).
-// 그 줄에서 method, path, status만 화면에 출력한다. JSON이 아닌 줄과 다른 필드는 출력하지 않는다.
+// printRequest는 요청 로그의 줄에서 method, path, status만 화면에 출력한다. JSON이 아닌 줄과 다른 필드는 출력하지 않는다.
 function printRequest(line) {
   let entry;
   try {
@@ -184,7 +184,7 @@ async function main() {
   const webEnv = exampleEnv(webDir);
   const apiPort = Number(apiEnv.PORT ?? 4000);
   const compose = ['compose', '-p', COMPOSE_PROJECT, '-f', join(repo, 'compose.yaml')];
-  // 포트는 설치와 빌드를 실행하기 전에 확인한다. 이미 띄운 서버가 있으면 빌드와 시드가 그 서버의 코드와 데이터를 바꾸기 때문이다.
+  // 서버가 떠 있는 동안 빌드와 시드를 실행하면, 떠 있는 서버가 쓰는 빌드 결과물과 DB의 데이터가 바뀐다. 그래서 설치와 빌드를 실행하기 전에 포트를 확인한다.
   for (const port of [apiPort, WEB_PORT]) {
     if (await isListening(port)) {
       console.error(`다른 프로세스가 ${port}번 포트를 쓰고 있습니다. 이 스크립트로 띄운 서버가 있으면 먼저 종료하세요.`);
@@ -250,7 +250,8 @@ async function main() {
     timer = follow(apiLog, printRequest);
     for (const [name, server] of [['API', api], ['Next.js 서버', web]]) {
       server.child.once('exit', async () => {
-        // Ctrl+C를 누르면 서버도 같은 신호를 받아 종료한다. 그 경우에는 아래의 문장을 출력하지 않는다.
+        // Ctrl+C를 누르면 터미널은 up.mjs의 프로세스와 API, Next.js 서버의 프로세스에 SIGINT를 보낸다.
+        // API와 Next.js 서버가 SIGINT를 받아 종료한 경우에는 아래의 문장을 출력하지 않는다.
         await sleep(300);
         if (stopping) return;
         console.error(`${name}: 서버가 종료됐습니다.`);

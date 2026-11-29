@@ -8,7 +8,7 @@ export type Course = { id: string; title: string };
 
 type Options = { method?: 'GET' | 'POST' | 'DELETE'; token?: string; body?: unknown };
 
-// API의 주소는 환경 변수 API_BASE_URL에서 읽는다. 값이 없으면 Error를 던진다.
+// API의 주소는 환경 변수 API_BASE_URL에서 읽는다. 값이 없으면 Error를 throw한다.
 function baseUrl(): string {
   const url = process.env.API_BASE_URL;
   if (!url) throw new Error('API_BASE_URL이 설정되지 않았습니다. .env.example을 참고하세요.');
