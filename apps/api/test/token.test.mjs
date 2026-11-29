@@ -23,9 +23,9 @@ function signed(payload, header = HEADER) {
   return `${input}.${createHmac('sha256', SECRET).update(input).digest('base64url')}`;
 }
 
-test('발급: 발급한 토큰은 검증을 통과하고, verifyToken은 uid와 만료 시각(1시간 뒤)을 반환함', () => {
+test('발급: 발급한 토큰은 검증을 통과하고, verifyToken은 sub와 만료 시각(1시간 뒤)을 반환함', () => {
   const token = issueToken('u1', SECRET, NOW);
-  assert.deepEqual(verifyToken(token, SECRET, NOW), { uid: 'u1', exp: NOW_SECONDS + TOKEN_TTL_SECONDS });
+  assert.deepEqual(verifyToken(token, SECRET, NOW), { sub: 'u1', exp: NOW_SECONDS + TOKEN_TTL_SECONDS });
   assert.equal(TOKEN_TTL_SECONDS, 3600);
 });
 
@@ -36,9 +36,9 @@ test('발급: 발급한 토큰은 JWT 형식(<헤더>.<페이로드>.<서명>)�
   assert.equal(parts[2], createHmac('sha256', SECRET).update(`${parts[0]}.${parts[1]}`).digest('base64url'));
 });
 
-test('기밀성 없음: 페이로드는 암호화하지 않으므로 uid와 exp만 포함함(역할, 전화번호 없음)', () => {
+test('기밀성 없음: 페이로드는 암호화하지 않으므로 sub와 exp만 포함함(역할, 전화번호 없음)', () => {
   const [, body] = issueToken('u1', SECRET, NOW).split('.');
-  assert.deepEqual(Object.keys(decode(body)).sort(), ['exp', 'uid']);
+  assert.deepEqual(Object.keys(decode(body)).sort(), ['exp', 'sub']);
 });
 
 test('만료: verifyToken은 만료 시각 1초 전에 검증하면 토큰을 통과시키고, 만료 시각에 검증하면 거부함', () => {
@@ -52,9 +52,9 @@ test('메시지 인증: verifyToken은 다른 키로 서명한 토큰을 거부�
   assert.equal(verifyToken(token, SECRET, NOW), null);
 });
 
-test('무결성: verifyToken은 페이로드를 바꾼(uid를 a1로) 토큰을 거부함', () => {
+test('무결성: verifyToken은 페이로드를 바꾼(sub를 a1로) 토큰을 거부함', () => {
   const [header, , signature] = issueToken('u1', SECRET, NOW).split('.');
-  const forged = encode({ uid: 'a1', exp: NOW_SECONDS + TOKEN_TTL_SECONDS });
+  const forged = encode({ sub: 'a1', exp: NOW_SECONDS + TOKEN_TTL_SECONDS });
   assert.equal(verifyToken(`${header}.${forged}.${signature}`, SECRET, NOW), null);
 });
 
@@ -85,7 +85,7 @@ test('alg 확인: verifyToken은 토큰의 헤더를 {"alg":"none","typ":"JWT"}�
 });
 
 test('alg 확인: verifyToken은 서명이 유효해도 토큰의 헤더에 포함된 alg가 HS256이 아니거나 typ가 JWT가 아닌 토큰을 거부함', () => {
-  const payload = { uid: 'u1', exp: NOW_SECONDS + 60 };
+  const payload = { sub: 'u1', exp: NOW_SECONDS + 60 };
   const cases = [
     { alg: 'none', typ: 'JWT' },
     { alg: 'HS512', typ: 'JWT' },
@@ -108,10 +108,10 @@ test('alg 확인: verifyToken은 서명이 유효해도 토큰의 헤더에 포�
 
 test('형식: verifyToken은 서명이 유효해도 페이로드의 형식이 잘못된 토큰을 거부함', () => {
   const exp = NOW_SECONDS + 60;
-  const cases = ['not json', [], null, {}, { uid: 'u1' }, { exp }, { uid: '', exp }, { uid: 1, exp }, { uid: 'u1', exp: '9999999999' }, { uid: 'u1', exp: exp + 0.5 }];
+  const cases = ['not json', [], null, {}, { sub: 'u1' }, { exp }, { sub: '', exp }, { sub: 1, exp }, { sub: 'u1', exp: '9999999999' }, { sub: 'u1', exp: exp + 0.5 }, { uid: 'u1', exp }];
   for (const payload of cases) {
     assert.equal(verifyToken(signed(payload), SECRET, NOW), null, JSON.stringify(payload));
   }
   // 같은 방법으로 만든, 형식이 올바른 페이로드의 토큰은 verifyToken이 통과시킨다. 앞의 거부가 서명 때문이 아니라는 것을 확인한다.
-  assert.deepEqual(verifyToken(signed({ uid: 'u1', exp }), SECRET, NOW), { uid: 'u1', exp });
+  assert.deepEqual(verifyToken(signed({ sub: 'u1', exp }), SECRET, NOW), { sub: 'u1', exp });
 });

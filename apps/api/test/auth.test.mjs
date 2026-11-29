@@ -22,14 +22,14 @@ function login(body) {
   });
 }
 
-test('로그인: API는 올바른 비밀번호에 200으로 응답하고, 페이로드의 uid는 로그인한 사용자의 id이며, 응답의 Cache-Control은 no-store임', async () => {
+test('로그인: API는 올바른 비밀번호에 200으로 응답하고, 페이로드의 sub는 로그인한 사용자의 id이며, 응답의 Cache-Control은 no-store임', async () => {
   const res = await login({ username: 'student1', password: 'student1-pass' });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('cache-control'), 'no-store');
   const body = await res.json();
   assert.deepEqual(Object.keys(body).sort(), ['expiresIn', 'token']);
   assert.equal(body.expiresIn, 3600);
-  assert.equal(verifyToken(body.token, TOKEN_SECRET)?.uid, 'u1');
+  assert.equal(verifyToken(body.token, TOKEN_SECRET)?.sub, 'u1');
 });
 
 test('로그인: API는 잘못 입력한 비밀번호와 존재하지 않는 아이디에 같은 401로 응답함', async () => {
@@ -137,10 +137,10 @@ test('API는 토큰이 없거나 Authorization 헤더의 형식이 잘못된 요
   }
 });
 
-test('API는 페이로드의 uid를 관리자(a1)로 바꾼 토큰으로 온 요청에 401로 응답함 (무결성)', async () => {
+test('API는 페이로드의 sub를 관리자(a1)로 바꾼 토큰으로 온 요청에 401로 응답함 (무결성)', async () => {
   const [header, body, signature] = (await tokenFor('student1')).split('.');
   const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
-  const forged = Buffer.from(JSON.stringify({ ...payload, uid: 'a1' })).toString('base64url');
+  const forged = Buffer.from(JSON.stringify({ ...payload, sub: 'a1' })).toString('base64url');
   await assertUnauthorized(await me(`Bearer ${header}.${forged}.${signature}`), '변조');
 });
 

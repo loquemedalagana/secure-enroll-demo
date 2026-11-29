@@ -28,11 +28,11 @@ export class AuthService {
     return { token: issueToken(user.id, this.secret), expiresIn: TOKEN_TTL_SECONDS };
   }
 
-  // 토큰이 유효하면 토큰의 uid로 DB에서 사용자의 id와 role을 읽어 반환한다. role은 토큰이 아니라 DB에서 읽는다.
+  // 토큰이 유효하면 페이로드의 sub로 DB에서 사용자의 id와 role을 읽어 반환한다. role은 토큰이 아니라 DB에서 읽는다.
   // 그래서 role을 변경하거나 계정을 삭제하면 같은 토큰의 다음 요청부터 반영된다.
   async authenticate(token: string): Promise<AuthUser | null> {
     const payload = verifyToken(token, this.secret);
     if (!payload) return null;
-    return this.prisma.user.findUnique({ where: { id: payload.uid }, select: { id: true, role: true } });
+    return this.prisma.user.findUnique({ where: { id: payload.sub }, select: { id: true, role: true } });
   }
 }
