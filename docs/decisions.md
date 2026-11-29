@@ -33,15 +33,15 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 
 ## 4. Nest CLI와 기본 템플릿의 부가 구성을 쓰지 않는다
 
-- **고른 것**: 빌드는 `tsc`만 씁니다. 기본 템플릿의 `@nestjs/observe`(외부 관측 서비스 연동), `@nestjs/mau`, 린트·포맷 도구, vitest는 넣지 않았습니다.
+- **고른 것**: 빌드는 `tsc`만 씁니다. 기본 템플릿의 `@nestjs/observe`(외부 관측 서비스 연동), `@nestjs/mau`, lint·포맷 도구, vitest는 넣지 않았습니다.
 - **이유**: 외부 서비스를 쓰지 않는다는 저장소 규칙이 있고, 의존성 하나하나가 감사 대상입니다. API의 lock 파일은 263개 패키지이고 high 이상 권고 예외가 없습니다.
 - **감수하는 것**: `nest generate`, `nest start --watch` 같은 편의 명령이 없습니다.
 
-## 5. 린트는 `apps/web`에만 넣었다 (oxlint, 보안 규칙 두 개)
+## 5. lint는 `apps/web`에만 넣었다 (oxlint, 보안 규칙 두 개)
 
-- **현재**: 두 앱 모두 린트가 없습니다. 타입 검사는 `tsc`의 `strict`가 합니다.
-- **넣을 것**: 린트를 넣을 시점은 정하지 않았습니다. 넣을 때는 CI 잡으로 추가합니다. 대상 규칙은 `await` 누락(`no-floating-promises`), `eval` 계열 금지, React의 HTML 직접 삽입 금지(`no-danger`)입니다.
-- **미룬 이유**: 이 결정을 적은 커밋([`c373e10`](https://github.com/loquemedalagana/secure-enroll-demo/commit/c373e10), 2026-11-23)에서 [`apps/api/src`](https://github.com/loquemedalagana/secure-enroll-demo/tree/c373e10/apps/api/src)의 파일은 10개였고, 컨트롤러는 `health.controller.ts` 하나였습니다. 린트가 검사할 코드가 적어서 미뤘습니다. 도구(ESLint, oxlint)는 위 규칙을 지원하는지 확인한 뒤 고릅니다.
+- **현재**: 두 앱 모두 lint가 없습니다. 타입 검사는 `tsc`의 `strict`가 합니다.
+- **넣을 것**: lint를 넣을 시점은 정하지 않았습니다. 넣을 때는 CI 잡으로 추가합니다. 대상 규칙은 `await` 누락(`no-floating-promises`), `eval` 계열 금지, React의 HTML 직접 삽입 금지(`no-danger`)입니다.
+- **미룬 이유**: 이 결정을 적은 커밋([`c373e10`](https://github.com/loquemedalagana/secure-enroll-demo/commit/c373e10), 2026-11-23)에서 [`apps/api/src`](https://github.com/loquemedalagana/secure-enroll-demo/tree/c373e10/apps/api/src)의 파일은 10개였고, 컨트롤러는 `health.controller.ts` 하나였습니다. lint가 검사할 코드가 적어서 미뤘습니다. 도구(ESLint, oxlint)는 위 규칙을 지원하는지 확인한 뒤 고릅니다.
 - **2026-11-29 추가 (`apps/web`에 oxlint를 추가)**:
   - **고른 것**: `apps/web`에 oxlint 1.95.0을 추가했습니다(커밋 [`34781a3`](https://github.com/loquemedalagana/secure-enroll-demo/commit/34781a3)). 규칙은 `no-restricted-globals`(`localStorage`, `sessionStorage`)와 `no-restricted-properties`(`document.cookie`, `window.localStorage`, `window.sessionStorage`) 두 개입니다([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json)). oxlint가 기본으로 on으로 설정하는 correctness 범주는 off로 만들었습니다(`"categories": { "correctness": "off" }`). 설정 파일에 적은 규칙 두 개만 검사합니다. CI의 `web` job에 `npm run lint` 단계를 `npm run build` 앞에 추가했습니다.
   - **이유**: 결함 4의 조치 방안 3입니다([결함 4 보고서](diagnosis/defect-4.md) 4.1절). 브라우저에서 실행되는 코드가 토큰을 `document.cookie`에서 읽거나 `localStorage`나 `sessionStorage`에 저장하는 코드를 CI에서 거부합니다. 도구를 oxlint로 고른 이유는 의존성의 수입니다. `apps/web`의 lock 파일에 추가되는 패키지가 oxlint는 20개(oxlint 1개와 플랫폼별 실행 파일 19개, 설치 스크립트가 있는 패키지는 0개)이고, ESLint와 TypeScript 파서는 91개입니다. 4번의 "의존성 하나하나가 감사 대상"과 같은 방향입니다.
