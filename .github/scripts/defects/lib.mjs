@@ -1,9 +1,10 @@
-// 결함 재현 스크립트의 공통 도구.
-// 실행 중인 API에 요청을 보내고, API에 취약점이 있으면 "취약"을, 없으면 "양호"를 판정으로 출력한다.
+// lib.mjs에는 재현 스크립트(defect-N.mjs)가 import해서 쓰는 함수와 상수가 있다.
+// 재현 스크립트는 서버를 띄우지 않고, 실행 중인 API나 Next.js 서버에 HTTP 요청을 보낸다.
+// 재현 스크립트는 요청을 받은 서버에 취약점이 있다고 판정하면 "판정: 취약"을, 없다고 판정하면 "판정: 양호"를 출력한다.
 // 출력에는 응답의 값(전화번호, 토큰, 비밀번호 해시)을 포함하지 않고 상태 코드, 건수, 필드 이름만 포함한다.
 //
 // 사용법: node .github/scripts/defects/defect-N.mjs [--expect vulnerable|blocked]
-//   API_BASE 환경 변수로 대상 주소를 바꾼다(기본 http://127.0.0.1:4000).
+//   API의 주소는 API_BASE 환경 변수에서 읽는다(기본 http://127.0.0.1:4000).
 //   --expect를 지정하면, 재현 스크립트는 판정이 기대와 다른 경우 종료 코드 1로 끝난다.
 
 export const BASE = process.env.API_BASE ?? 'http://127.0.0.1:4000';
@@ -39,12 +40,14 @@ export function describe({ status, rows, fields }) {
 }
 
 // steps: [{ request: '요청 설명', result: '응답 요약' }], vulnerable: 이 상태가 취약한가
-export function finish(title, steps, vulnerable) {
+// target: "대상:" 줄에 출력하는 주소. 지정하지 않으면 API의 주소(BASE)다.
+// reason: 판정의 이유. 지정하면 "판정:" 줄의 끝에 괄호로 출력한다. 예: 판정: 취약 (Set-Cookie에 HttpOnly 속성 없음)
+export function finish(title, steps, vulnerable, { target = BASE, reason } = {}) {
   const verdict = vulnerable ? 'vulnerable' : 'blocked';
   console.log(title);
-  console.log(`대상: ${BASE}`);
+  console.log(`대상: ${target}`);
   for (const { request, result } of steps) console.log(`- ${request}\n    → ${result}`);
-  console.log(`판정: ${vulnerable ? '취약' : '양호'}`);
+  console.log(`판정: ${vulnerable ? '취약' : '양호'}${reason ? ` (${reason})` : ''}`);
 
   const at = process.argv.indexOf('--expect');
   const expected = at > 0 ? process.argv[at + 1] : undefined;

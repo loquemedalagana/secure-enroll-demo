@@ -23,8 +23,12 @@ function finish(lines, code) {
 
 const what = state === 'defect' ? `결함 태그 \`v2-defect-${number}\`의 코드` : `수정 태그 \`v2-fix-${number}\`의 코드`;
 const title = `**${what}에 수정 태그의 테스트 실행**`;
-// 실행한 테스트는 수정 태그의 테스트 파일이다. main의 테스트 이름은 수정 태그를 붙인 뒤에 고쳤으므로, 표의 이름이 main의 이름과 다른 이유를 표 아래에 적는다.
-const note = ['', `이 표의 테스트 이름은 수정 태그 \`v2-fix-${number}\`의 테스트 파일에 있는 이름입니다. \`main\`의 테스트 이름은 \`v2-fix-${number}\` 태그를 붙인 뒤에 고쳤습니다.`];
+// 실행한 테스트는 수정 태그의 테스트 파일이다. 결함 1, 2, 3, 6, 8은 main의 테스트 이름을 수정 태그를 붙인 뒤에 고쳤으므로, 표의 이름이 main의 이름과 다른 이유를 표 아래에 적는다.
+// 결함 4부터는 테스트 이름을 수정 태그를 붙이기 전에 정하므로 이 문장을 출력하지 않는다.
+const RENAMED_AFTER_FIX = ['1', '2', '3', '6', '8'];
+const note = RENAMED_AFTER_FIX.includes(number)
+  ? ['', `이 표의 테스트 이름은 수정 태그 \`v2-fix-${number}\`의 테스트 파일에 있는 이름입니다. \`main\`의 테스트 이름은 \`v2-fix-${number}\` 태그를 붙인 뒤에 고쳤습니다.`]
+  : [];
 const result = parseTestOutput(readFileSync(file, 'utf8'));
 if (result === null) finish([title, '', '⚠️ 테스트 결과의 건수를 읽지 못했습니다.'], 2);
 
