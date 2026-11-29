@@ -4,7 +4,8 @@ import { AuthService } from './auth.service.js';
 import type { AuthedRequest } from './current-user.js';
 import { isPublic } from './is-public.js';
 
-const BEARER = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
+// Authorization 헤더의 값은 "Bearer <헤더 base64url>.<페이로드 base64url>.<서명 base64url>"이어야 한다.
+const BEARER = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
 
 // 인증 Guard는 모든 경로에 적용된다(app.module.ts). 공개 경로가 아닌 경로의 요청에 유효한 토큰이 없으면 401로 응답한다.
 @Injectable()

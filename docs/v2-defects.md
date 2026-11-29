@@ -106,7 +106,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 - **분류**: A02 Security Misconfiguration / CWE-1004 (HttpOnly 없는 민감 쿠키)
 - **어떻게 생기는가**: Next.js 서버는 로그인 요청(`POST /api/login`)에 응답할 때 토큰이 포함된 쿠키(`session`)를 설정합니다. `session` 쿠키의 옵션에는 `httpOnly: true`가 없습니다. 세미나 신청 서비스의 페이지(예: `/enrollments`)에서 실행되는 스크립트가 `document.cookie`를 통해 토큰을 읽을 수 있습니다.
-- **왜 위험한가**: 스크립트 삽입(XSS)이 한 번 일어나면 삽입된 스크립트가 토큰을 읽어 외부로 보낼 수 있습니다. 공격자는 만료 전까지 그 토큰의 사용자를 사칭해 API에 요청할 수 있습니다.
+- **왜 위험한가**: 스크립트 삽입(XSS)이 한 번 일어나면 공격자가 삽입한 스크립트가 토큰을 읽어 외부로 보낼 수 있습니다. 공격자는 만료 전까지 그 토큰의 사용자를 사칭해 API에 요청할 수 있습니다.
 - **수정 방향**: 토큰은 `httpOnly`, `SameSite=Lax` 쿠키로만 보관하고, 운영 환경에서는 `Secure`를 붙입니다. 브라우저 쪽 코드는 토큰을 읽거나 저장하지 않습니다. 토큰을 `httpOnly` 쿠키에 보관하는 것은 [결정 기록](decisions.md) 2번에서 정했습니다.
 - **검증 테스트**: 웹 로그인 응답의 `Set-Cookie`에 `HttpOnly`가 있는지 확인합니다. 웹 소스에 토큰을 `localStorage`나 `document.cookie`로 다루는 코드가 없는지 확인합니다.
 - **브랜치**: `v2/08-web-to-api`
