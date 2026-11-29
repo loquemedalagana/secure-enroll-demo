@@ -124,6 +124,8 @@
 | Summary | 작업 요약 | 스크립트가 `GITHUB_STEP_SUMMARY` 파일에 쓴 표와 문장을 GitHub이 실행 화면의 Summary에 job마다 보여 줍니다. GitHub 화면에 적힌 이름을 영문 그대로 씁니다. 진단 보고서의 절 제목 "요약"은 Summary와 다른 것이므로 그대로 씁니다 |
 | ruleset | 규칙 세트 | GitHub 저장소 설정에서 브랜치나 태그에 적용하는 규칙의 묶음입니다. GitHub 화면에 적힌 이름을 영문 그대로 씁니다 |
 | job | 잡 | GitHub Actions의 워크플로 안에서 따로 실행되는 단위입니다. GitHub 화면에 적힌 이름을 영문 그대로 씁니다. "`web` job", "job 하나를 실행합니다"라고 씁니다 |
+| runner | 러너 | GitHub Actions가 job을 실행하는 기계입니다. GitHub 화면과 문서에 적힌 이름을 영문 그대로 씁니다. "GitHub이 제공하는 runner", "runner에서 `npm ci`를 실행합니다"라고 씁니다 |
+| seed | 시드 | 테스트와 재현 스크립트가 쓰는 더미 데이터를 DB에 넣는 일입니다. `apps/api`의 `npm run db:seed`가 실행합니다. 명령의 이름을 영문 그대로 씁니다. "DB에 마이그레이션과 seed를 적용합니다"라고 씁니다 |
 | Next.js 서버 | 웹 서버 | `apps/web`의 Next.js가 서버에서 실행하는 코드입니다(Route Handler, 서버 컴포넌트, 미들웨어). 클라이언트 컴포넌트는 "브라우저에서 실행되는 코드"라고 씁니다 |
 | 토큰이 포함된 쿠키(`session`), `session` 쿠키 | 세션 쿠키, 토큰 쿠키 | 한 절에서 처음 나올 때는 "토큰이 포함된 쿠키(`session`)"라고 쓰고, 같은 절의 뒤에서는 "`session` 쿠키"라고 씁니다 |
 | 쿠키를 설정하다, 토큰을 저장하다 | 토큰을 보관하다 | Next.js 서버가 `Set-Cookie` 헤더를 보내는 일은 "쿠키를 설정하다"라고 씁니다. 방식을 견줄 때는 "토큰을 저장하는 곳", "브라우저는 토큰을 `session` 쿠키에 저장합니다"라고 씁니다. 페이지의 스크립트가 `localStorage.setItem`을 호출하는 일도 "저장하다"라고 씁니다 |
