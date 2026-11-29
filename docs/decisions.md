@@ -11,9 +11,9 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 
 ## 2. 토큰은 API가 발급하고 검증한다
 
-- **고른 것**: API가 로그인 때 서명 토큰을 만들고 요청마다 직접 검증합니다. 웹은 토큰을 httpOnly 쿠키에 보관하고 API에 전달만 합니다. 서명 키는 API에만 있습니다.
+- **고른 것**: API가 로그인 때 서명 토큰을 만들고 요청마다 직접 검증합니다. Next.js 서버는 토큰이 포함된 쿠키(`session`)를 `httpOnly` 옵션으로 설정하고, 요청마다 쿠키의 토큰을 `Authorization` 헤더에 넣어 API에 전달합니다. 서명 키는 API에만 있습니다.
 - **채택하지 않은 대안**: 웹이 세션을 발급하고, API에는 웹이 서명한 짧은 수명의 토큰을 따로 보내는 방식.
-- **이유**: 채택하지 않은 대안에서는 API가 "웹이 보냈다"는 것만 확인합니다. 그래서 웹 서버가 침해되면 공격자가 웹의 서명 키로 임의의 사용자를 사칭할 수 있고, 모든 사용자의 데이터에 대해 기밀성과 무결성을 침해할 수 있습니다. 고른 방식에서는 서명 키가 API에만 있어서, 웹 서버가 침해돼도 공격자가 토큰을 위조할 수 없습니다. 공격자가 쓸 수 있는 것은 웹 서버를 거쳐 간 토큰뿐이므로, 피해 범위가 침해된 기간에 웹 서버를 이용한 사용자로 한정됩니다.
+- **이유**: 채택하지 않은 대안에서는 API가 "웹이 보냈다"는 것만 확인합니다. 그래서 Next.js 서버가 침해되면 공격자가 Next.js 서버의 서명 키로 임의의 사용자를 사칭할 수 있고, 모든 사용자의 데이터에 대해 기밀성과 무결성을 침해할 수 있습니다. 고른 방식에서는 서명 키가 API에만 있어서, Next.js 서버가 침해돼도 공격자가 토큰을 위조할 수 없습니다. 공격자가 쓸 수 있는 것은 Next.js 서버를 거쳐 간 토큰뿐이므로, 피해 범위가 침해된 기간에 Next.js 서버를 이용한 사용자로 한정됩니다.
 - **감수하는 것**: 토큰이 유출되면, 공격자는 만료 전까지 클러스터 안 어디서든 그 토큰의 사용자를 사칭해 API에 요청할 수 있습니다. API는 호출한 쪽이 웹인지 확인하지 않습니다. 호출자 확인은 서비스 간 통제 단계에서 추가합니다.
 - **2026-11-29 추가 (토큰의 형식)**:
   - **고른 것**: 토큰은 JWT(HS256) 형식입니다. 모양은 `<헤더 base64url>.<페이로드 base64url>.<서명 base64url>`입니다. API는 JWT 라이브러리 없이 `node:crypto`로 토큰을 발급하고 검증합니다([`apps/api/src/auth/token.ts`](../apps/api/src/auth/token.ts)).
@@ -33,15 +33,20 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 
 ## 4. Nest CLI와 기본 템플릿의 부가 구성을 쓰지 않는다
 
-- **고른 것**: 빌드는 `tsc`만 씁니다. 기본 템플릿의 `@nestjs/observe`(외부 관측 서비스 연동), `@nestjs/mau`, 린트·포맷 도구, vitest는 넣지 않았습니다.
+- **고른 것**: 빌드는 `tsc`만 씁니다. 기본 템플릿의 `@nestjs/observe`(외부 관측 서비스 연동), `@nestjs/mau`, lint·포맷 도구, vitest는 넣지 않았습니다.
 - **이유**: 외부 서비스를 쓰지 않는다는 저장소 규칙이 있고, 의존성 하나하나가 감사 대상입니다. API의 lock 파일은 263개 패키지이고 high 이상 권고 예외가 없습니다.
 - **감수하는 것**: `nest generate`, `nest start --watch` 같은 편의 명령이 없습니다.
 
-## 5. 린트는 넣지 않았다 (넣을 시점은 정하지 않음)
+## 5. lint는 `apps/web`에만 넣었다 (oxlint, 보안 규칙 두 개)
 
-- **현재**: 두 앱 모두 린트가 없습니다. 타입 검사는 `tsc`의 `strict`가 합니다.
-- **넣을 것**: 린트를 넣을 시점은 정하지 않았습니다. 넣을 때는 CI 잡으로 추가합니다. 대상 규칙은 `await` 누락(`no-floating-promises`), `eval` 계열 금지, React의 HTML 직접 삽입 금지(`no-danger`)입니다.
-- **미룬 이유**: 이 결정을 적은 커밋([`c373e10`](https://github.com/loquemedalagana/secure-enroll-demo/commit/c373e10), 2026-11-23)에서 [`apps/api/src`](https://github.com/loquemedalagana/secure-enroll-demo/tree/c373e10/apps/api/src)의 파일은 10개였고, 컨트롤러는 `health.controller.ts` 하나였습니다. 린트가 검사할 코드가 적어서 미뤘습니다. 도구(ESLint, oxlint)는 위 규칙을 지원하는지 확인한 뒤 고릅니다.
+- **현재**: 두 앱 모두 lint가 없습니다. 타입 검사는 `tsc`의 `strict`가 합니다.
+- **넣을 것**: lint를 넣을 시점은 정하지 않았습니다. 넣을 때는 CI 잡으로 추가합니다. 대상 규칙은 `await` 누락(`no-floating-promises`), `eval` 계열 금지, React의 HTML 직접 삽입 금지(`no-danger`)입니다.
+- **미룬 이유**: 이 결정을 적은 커밋([`c373e10`](https://github.com/loquemedalagana/secure-enroll-demo/commit/c373e10), 2026-11-23)에서 [`apps/api/src`](https://github.com/loquemedalagana/secure-enroll-demo/tree/c373e10/apps/api/src)의 파일은 10개였고, 컨트롤러는 `health.controller.ts` 하나였습니다. lint가 검사할 코드가 적어서 미뤘습니다. 도구(ESLint, oxlint)는 위 규칙을 지원하는지 확인한 뒤 고릅니다.
+- **2026-11-29 추가 (`apps/web`에 oxlint를 추가)**:
+  - **고른 것**: `apps/web`에 oxlint 1.95.0을 추가했습니다(커밋 [`34781a3`](https://github.com/loquemedalagana/secure-enroll-demo/commit/34781a3)). 규칙은 `no-restricted-globals`(`localStorage`, `sessionStorage`)와 `no-restricted-properties`(`document.cookie`, `window.localStorage`, `window.sessionStorage`) 두 개입니다([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json)). oxlint가 기본으로 on으로 설정하는 correctness 범주는 off로 만들었습니다(`"categories": { "correctness": "off" }`). 설정 파일에 적은 규칙 두 개만 검사합니다. CI의 `web` job에 `npm run lint` 단계를 `npm run build` 앞에 추가했습니다.
+  - **이유**: 결함 4의 조치 방안 3입니다([결함 4 보고서](diagnosis/defect-4.md) 4.1절). 브라우저에서 실행되는 코드가 토큰을 `document.cookie`에서 읽거나 `localStorage`나 `sessionStorage`에 저장하는 코드를 CI에서 거부합니다. 도구를 oxlint로 고른 이유는 의존성의 수입니다. `apps/web`의 lock 파일에 추가되는 패키지가 oxlint는 20개(oxlint 1개와 플랫폼별 실행 파일 19개, 설치 스크립트가 있는 패키지는 0개)이고, ESLint와 TypeScript 파서는 91개입니다. 4번의 "의존성 하나하나가 감사 대상"과 같은 방향입니다.
+  - **채택하지 않은 대안**: ESLint와 `@typescript-eslint/parser`. 규칙 이름은 ESLint의 이름 그대로이므로 oxlint에서도 같은 이름으로 적습니다.
+  - **감수하는 것**: `no-floating-promises`는 타입 정보가 필요한 규칙이라 넣지 않았습니다. API의 lint는 그대로 없습니다. React의 HTML 직접 삽입 금지(`react/no-danger`)와 `eval` 계열 금지는 `v2/09-web-enroll`에서 추가합니다.
 
 ## 6. 의존성 설치 스크립트를 실행하지 않는다 (API)
 
@@ -63,7 +68,7 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 
 ## 9. v2의 결함은 인증 계층으로 정하고, 결함마다 커밋 세 개와 태그 두 개로 남긴다
 
-- **고른 것**: 결함 다섯 개를 인증 계층(Guard의 적용 범위, 요청 로그, 토큰을 보관하는 위치, HTTP 메서드)에서 고릅니다. 결함마다 테스트, 결함, 수정 커밋을 같은 브랜치에 두고 결함 커밋과 수정 커밋에 태그(`v2-defect-N`, `v2-fix-N`)를 붙입니다. 결함은 그 결함이 들어갈 기능을 만드는 브랜치에서 다룹니다. 목록은 [v2-defects.md](v2-defects.md)에 있습니다.
+- **고른 것**: 결함 다섯 개를 인증 계층(Guard의 적용 범위, 요청 로그, 토큰을 저장하는 곳, HTTP 메서드)에서 고릅니다. 결함마다 테스트, 결함, 수정 커밋을 같은 브랜치에 두고 결함 커밋과 수정 커밋에 태그(`v2-defect-N`, `v2-fix-N`)를 붙입니다. 결함은 그 결함이 들어갈 기능을 만드는 브랜치에서 다룹니다. 목록은 [v2-defects.md](v2-defects.md)에 있습니다.
 - **채택하지 않은 대안 1**: v1의 인가 결함(역할 확인 누락, 소유자 확인 누락)을 Nest.js로 다시 구현하기.
 - **채택하지 않은 대안 2**: v1처럼 `vulnerable`과 `fixed` 두 브랜치를 두기.
 - **이유**: 대안 1은 v1의 반복입니다. v1에서는 세션이 위조되지 않았다는 것을 인가 판단의 전제로 두었고, 인증 계층에는 결함을 넣지 않았습니다. v2에서는 API를 분리하면서 인증 계층에 Guard, 요청 로그, 토큰 전달을 새로 추가했습니다. 그래서 v2의 결함은 새로 추가한 코드에 넣습니다. 대안 2는 의존성을 올릴 때마다 두 브랜치를 같이 고쳐야 하고, 결함이 있는 브랜치가 계속 남습니다.

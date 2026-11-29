@@ -68,6 +68,10 @@ jobs:
           npm run db:migrate
           npm run db:seed
       - run: npm ci
+      # 린트(oxlint)는 apps/web의 코드에서 localStorage, sessionStorage, document.cookie를 사용한 곳을 오류로 보고한다.
+      # 브라우저에서 실행되는 코드를 통해 토큰을 document.cookie에서 읽거나 localStorage나 sessionStorage에 저장하지 않게 하려는 규칙이다.
+      # 규칙은 apps/web/.oxlintrc.json에 있다. 오류가 하나라도 있으면 oxlint가 종료 코드 1로 끝나고 이 단계가 실패한다.
+      - run: npm run lint
       - run: npm run build
       - run: npm test 2>&1 | tee "$RUNNER_TEMP/test-output.txt"
       # 테스트가 실패해도 Summary는 쓴다. 건수와 실패한 테스트 이름만 옮긴다.

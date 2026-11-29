@@ -368,7 +368,7 @@ flowchart LR
 | 인가 판단의 결과 | 인가 Guard가 `can()`에 넘긴 행위(`action`)와 `can()`의 반환값(`allowed`)을 요청 로그의 필드에 추가했습니다. 허용한 요청과 거부한 요청을 모두 기록합니다 |
 | 응답 헤더의 요청 id | 요청 로그의 `id`와 같은 값을 응답 헤더 `X-Request-Id`에 넣습니다. 요청한 사람이 응답의 `X-Request-Id` 값을 알려 주면, 그 값으로 서버 로그를 검색해 그 요청을 기록한 줄을 찾을 수 있습니다 |
 
-아래는 학생이 수강생 명단을 요청했을 때 요청 로그가 기록한 줄입니다. API는 이 요청에 403으로 응답했습니다.
+아래는 학생이 수강생 명단을 요청했을 때 [`requestLog`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-3/apps/api/src/common/request-log.ts#L18)가 요청 로그에 기록한 줄입니다. API는 이 요청에 403으로 응답했습니다.
 
 ```json
 {"time":"...","id":"...","method":"GET","path":"/courses/c1/enrollments","status":403,"ms":4,"uid":"u1","action":"roster:read","allowed":false}
@@ -395,7 +395,7 @@ node .github/scripts/defects/defect-3.mjs /tmp/api.log --expect blocked
 판정: 차단
 ```
 
-스크립트를 실행하는 동안 서버 로그에 추가된 줄이 4줄에서 2줄로 줄었습니다. 남은 2줄은 요청 로그가 기록한 줄입니다.
+스크립트를 실행하는 동안 서버 로그에 추가된 줄이 4줄에서 2줄로 줄었습니다. 남은 2줄은 `requestLog`가 요청 로그에 기록한 줄입니다.
 
 ```json
 {"time":"...","id":"...","method":"POST","path":"/auth/login","status":200,"ms":91}
