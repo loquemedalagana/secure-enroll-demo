@@ -5,7 +5,7 @@
 ## 1. 범위
 
 - v1은 인가 결함 두 가지(역할 확인 누락, 조회할 때 소유자 확인 누락)를 다뤘습니다. v2는 그 둘을 반복하지 않고, API를 분리하면서 새로 추가한 코드의 결함을 다룹니다.
-  - 인증 계층: Guard의 적용 범위, 요청 로그, 토큰을 보관하는 위치, HTTP 메서드 (결함 1~5)
+  - 인증 계층: Guard의 적용 범위, 요청 로그, 토큰을 저장하는 곳, HTTP 메서드 (결함 1~5)
   - 입력 처리: SQL 인젝션, 저장형 XSS, request body의 사용자 id 신뢰 (결함 6~8)
 - 역할과 소유자 확인은 v1 `fixed` 브랜치의 정책 함수 방식을 API로 옮기고 테스트로 검증합니다.
 - 결함 코드는 결함을 다루는 PR 브랜치의 커밋과 태그로만 남습니다. `main`의 병합 지점은 항상 수정된 상태입니다.
@@ -45,6 +45,7 @@ flowchart LR
 - PR은 3번에서 초안으로 열고, 4번 뒤에 병합합니다. 그래서 PR의 커밋 목록에 테스트 커밋의 CI 실패와 수정 커밋의 CI 통과가 차례로 남습니다.
 - 3번에서 실패한 테스트의 이름과 건수는 PR 설명에도 적습니다.
 - 기능과 같은 브랜치에서 다루지 못한 결함은 기능을 병합한 뒤 별도 브랜치에서 같은 순서로 다룹니다.
+- 결함 4의 재현 스크립트와 진단 보고서는 수정 태그 `v2-fix-4`를 [PR 14](https://github.com/loquemedalagana/secure-enroll-demo/pull/14)로 `main`에 병합한 뒤에 [PR 16](https://github.com/loquemedalagana/secure-enroll-demo/pull/16)에서 추가했습니다. 그래서 결함 4에서는 2번(확인)의 재현 스크립트와 진단 보고서를 4번(수정) 뒤에 만들었습니다.
 
 결함마다 남는 것:
 
@@ -53,7 +54,7 @@ flowchart LR
 | 진단 보고서(분류와 위험도, 재현 절차, 조치, 조치 뒤 재확인) | `docs/diagnosis/defect-N.md` |
 | 재현 스크립트(결함 상태에서는 "취약", 수정 상태에서는 "양호"를 출력) | `.github/scripts/defects/defect-N.mjs` |
 | 결함이 있으면 실패하는 테스트 | 해당 앱의 `test/` 또는 `tests/` |
-| CI 재현 job(결함 태그와 수정 태그의 API를 각각 띄워 재현 스크립트를 실행) | `.github/workflows/defects.yml`의 `defect N` job |
+| CI 재현 job(결함 태그와 수정 태그의 API를 각각 띄워 재현 스크립트를 실행. 결함 4에서는 태그의 Next.js 서버도 띄움) | `.github/workflows/defects.yml`의 `defect N` job |
 
 보는 법:
 
@@ -64,7 +65,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 ### CI에서 다시 재현하기
 
-`defects.yml`은 결함마다 job 하나를 실행합니다. 각 job에서 결함 태그와 수정 태그의 API를 차례로 띄우고 같은 재현 스크립트를 실행합니다. 결함 태그에서 "취약", 수정 태그에서 "양호"가 나와야 job이 통과합니다. 이어서 수정 태그의 테스트를 결함 태그의 코드와 수정 태그의 코드에 각각 실행합니다. 결함 태그의 코드에서는 실패하는 테스트가 있어야 합니다. 결함이 있으면 실패하는 테스트가 수정 태그의 테스트에 없으면, 결함 태그의 코드에서도 테스트가 모두 통과하기 때문입니다. 수정 태그의 코드에서는 테스트가 모두 통과해야 합니다. 결과는 실행의 Summary에 요청별 상태 코드와 건수, 실패한 테스트의 이름으로 남습니다.
+`defects.yml`은 결함마다 job 하나를 실행합니다. 각 job에서 결함 태그와 수정 태그의 API를 차례로 띄우고 같은 재현 스크립트를 실행합니다. 결함 4의 job은 태그의 Next.js 서버도 띄웁니다. 결함 4의 테스트는 `apps/web`에 있으므로, 결함 4의 job은 `apps/api`가 아니라 `apps/web`의 테스트를 실행합니다. 결함 태그에서 "취약", 수정 태그에서 "양호"가 나와야 job이 통과합니다. 이어서 수정 태그의 테스트를 결함 태그의 코드와 수정 태그의 코드에 각각 실행합니다. 결함 태그의 코드에서는 실패하는 테스트가 있어야 합니다. 결함이 있으면 실패하는 테스트가 수정 태그의 테스트에 없으면, 결함 태그의 코드에서도 테스트가 모두 통과하기 때문입니다. 수정 태그의 코드에서는 테스트가 모두 통과해야 합니다. 결과는 실행의 Summary에 요청별 상태 코드와 건수, 실패한 테스트의 이름으로 남습니다.
 
 - API는 결함 태그와 수정 태그의 코드로 띄웁니다. 재현 스크립트는 태그가 아니라 워크플로가 실행되는 커밋에 있는 파일을 실행합니다. 재현 스크립트는 결함 태그를 만든 뒤의 커밋에서 추가하므로, 태그에는 들어 있지 않기 때문입니다.
 - 이 워크플로는 `main`에 푸시될 때와 `main`으로 가는 PR에서 실행됩니다. Actions 탭에서 직접 실행할 수도 있습니다.
@@ -97,7 +98,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 - **분류**: A09 Security Logging and Alerting Failures / CWE-532 (로그 파일에 민감 정보 기록)
 - **어떻게 생기는가**: 요청 로그([`common/request-log.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-3/apps/api/src/common/request-log.ts))는 요청마다 메서드, 주소, 상태 코드, 요청을 처리하는 데 걸린 시간을 서버 로그에 기록합니다. 이 요청 로그를 추가하면서, 인증이 정상으로 동작하는지 확인하려고 넣은 `console.log` 두 줄이 코드에 남아 있습니다. 인증 Guard는 `console.log('auth header', header)`([`auth/auth.guard.ts` 22행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-3/apps/api/src/auth/auth.guard.ts#L22))로 `Authorization` 헤더를 서버 로그에 기록합니다. 로그인 핸들러는 `console.log('login', body)`([`auth/auth.controller.ts` 18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-3/apps/api/src/auth/auth.controller.ts#L18))로 `POST /auth/login`의 request body를 서버 로그에 기록합니다. 그래서 토큰과 비밀번호가 서버 로그에 남습니다.
-- **왜 위험한가**: 서버에 접근할 수 있는 사람은 앱의 접근통제 없이 로그를 읽을 수 있습니다. 로그는 요청이 끝난 뒤에도 남으므로, 로그에 토큰이 있으면 로그를 읽은 사람은 만료 전까지 그 토큰의 사용자를 사칭해 요청할 수 있습니다. 로그에 비밀번호가 있으면 그 비밀번호로 로그인할 수 있고, 비밀번호는 사용자가 변경하기 전까지 유효합니다.
+- **왜 위험한가**: 서버에 접근할 수 있는 사람은 앱의 접근통제 없이 로그를 읽을 수 있습니다. 로그는 요청이 끝난 뒤에도 남으므로, 로그에 토큰이 있으면 로그를 읽은 사람은 만료 전까지 토큰을 발급받은 사용자를 사칭해 요청할 수 있습니다. 로그에 비밀번호가 있으면 그 비밀번호로 로그인할 수 있고, 비밀번호는 사용자가 변경하기 전까지 유효합니다.
 - **수정 방향**: `console.log` 두 줄을 지웁니다. 로그 한 줄에 들어가는 필드를 한 곳에서 정하고, 헤더와 request body는 넣지 않습니다. 필드는 요청 id, 사용자 id, 메서드, 경로, 인가 결과, 상태 코드, 처리 시간입니다.
 - **검증 테스트**: 로그인(`POST /auth/login`)하고, 응답으로 받은 토큰을 `Authorization` 헤더에 넣어 `GET /auth/me`를 요청합니다. 로그인과 `GET /auth/me` 요청을 보낸 뒤, 로그인에 쓴 비밀번호와 응답으로 받은 토큰이 서버 로그에 없는지 확인합니다.
 - **브랜치**: `v2/06-logging`
@@ -106,9 +107,9 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 - **분류**: A02 Security Misconfiguration / CWE-1004 (HttpOnly 없는 민감 쿠키)
 - **어떻게 생기는가**: Next.js 서버는 로그인 요청(`POST /api/login`)에 응답할 때 토큰이 포함된 쿠키(`session`)를 설정합니다. `session` 쿠키의 옵션에는 `httpOnly: true`가 없습니다. 세미나 신청 서비스의 페이지(예: `/enrollments`)에서 실행되는 스크립트가 `document.cookie`를 통해 토큰을 읽을 수 있습니다.
-- **왜 위험한가**: 스크립트 삽입(XSS)이 한 번 일어나면 공격자가 삽입한 스크립트가 토큰을 읽어 외부로 보낼 수 있습니다. 공격자는 만료 전까지 그 토큰의 사용자를 사칭해 API에 요청할 수 있습니다.
-- **수정 방향**: 토큰은 `httpOnly`, `SameSite=Lax` 쿠키로만 보관하고, 운영 환경에서는 `Secure`를 붙입니다. 브라우저 쪽 코드는 토큰을 읽거나 저장하지 않습니다. 토큰을 `httpOnly` 쿠키에 보관하는 것은 [결정 기록](decisions.md) 2번에서 정했습니다.
-- **검증 테스트**: 웹 로그인 응답의 `Set-Cookie`에 `HttpOnly`가 있는지 확인합니다. 웹 소스에 토큰을 `localStorage`나 `document.cookie`로 다루는 코드가 없는지 확인합니다.
+- **왜 위험한가**: 스크립트 삽입(XSS)이 한 번 일어나면 공격자가 삽입한 스크립트가 토큰을 읽어 외부로 보낼 수 있습니다. 공격자는 만료 전까지 토큰을 발급받은 사용자를 사칭해 API에 요청할 수 있습니다.
+- **수정 방향**: 쿠키 옵션에 `httpOnly: true`를 추가합니다(커밋 [`829407f`](https://github.com/loquemedalagana/secure-enroll-demo/commit/829407f), 태그 `v2-fix-4`). `sameSite: 'lax'`와 `secure`(환경 변수 `COOKIE_SECURE`가 `true`일 때)는 그대로입니다. 브라우저에서 실행되는 코드가 토큰을 읽거나 저장하는 코드(`localStorage`, `sessionStorage`, `document.cookie`)는 oxlint가 CI에서 오류로 보고합니다([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json)). 토큰을 `httpOnly` 쿠키에 저장하는 것은 [결정 기록](decisions.md) 2번에서 정했습니다.
+- **검증 테스트**: [`apps/web/tests/login.test.mjs` 41행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/web/tests/login.test.mjs#L41)의 "쿠키 보안 속성: Next.js 서버는 로그인 응답의 Set-Cookie 헤더에 HttpOnly 속성을 포함함"이 `student1`로 `POST /api/login`을 보내고, 응답의 `Set-Cookie` 헤더의 속성 이름에 `HttpOnly`가 있는지 확인합니다. oxlint([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json))는 `apps/web`의 코드에서 `localStorage`, `sessionStorage`, `document.cookie`를 사용한 곳을 오류로 보고합니다.
 - **브랜치**: `v2/08-web-to-api`
 
 ### 결함 5. 상태를 변경하는 요청을 GET으로 받음
@@ -155,7 +156,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 | 1 | 인증 누락 (컨트롤러에 Guard를 붙이지 않음) | `v2/05-authorization` | `v2-defect-1` | `v2-fix-1` | 수정함. [보고서](diagnosis/defect-1.md) |
 | 2 | 인증 누락 (경로의 앞부분만 비교) | `v2/05-authorization` | `v2-defect-2` | `v2-fix-2` | 수정함. [보고서](diagnosis/defect-2.md) |
 | 3 | 서버 로그에 비밀번호와 토큰이 남음 | `v2/06-logging` | `v2-defect-3` | `v2-fix-3` | 수정함. [보고서](diagnosis/defect-3.md) |
-| 4 | 스크립트가 읽을 수 있는 토큰 | `v2/08-web-to-api` | 미정 | 미정 | 계획 |
+| 4 | 페이지의 스크립트가 토큰을 읽을 수 있음 (쿠키를 `httpOnly` 없이 설정) | `v2/08-web-to-api` | `v2-defect-4` | `v2-fix-4` | 수정함. [보고서](diagnosis/defect-4.md) |
 | 5 | 상태 변경을 GET으로 받음 | `v2/09-web-enroll` | 미정 | 미정 | 계획 |
 | 6 | SQL 인젝션 | `v2/07-enroll-create` | `v2-defect-6` | `v2-fix-6` | 수정함. [보고서](diagnosis/defect-6.md) |
 | 7 | 저장형 XSS | `v2/09-web-enroll` | 미정 | 미정 | 계획 |
@@ -167,4 +168,6 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 - 결함 여덟 개는 대표적인 유형이고 전체 목록이 아닙니다. v2는 세션 고정, 토큰 폐기, 로그인 시도 횟수 제한을 다루지 않습니다.
 - 결함 4만으로는 토큰이 노출되지 않습니다. 공격자가 먼저 이 서비스의 페이지에 스크립트를 삽입해야 합니다(XSS). 공격자가 삽입한 스크립트는 `document.cookie`를 통해 토큰을 읽을 수 있습니다. 스크립트 삽입은 결함 7에서 따로 다룹니다.
-- 진단 보고서의 재현은 결함 태그의 코드로 API를 로컬에서 띄워서 했습니다. CI도 같은 태그의 코드로 API를 러너 안에서 띄워 재현합니다. 이 저장소는 배포한 환경이 없어서, 로컬과 CI 러너 밖에서는 재현하지 않았습니다.
+- CI는 브라우저를 실행하지 않습니다. 그래서 CI는 웹 로그인 응답의 `Set-Cookie` 헤더에 `HttpOnly` 속성이 있는지만 확인합니다. `document.cookie`를 통해 토큰을 읽을 수 있는지는, 로컬에서 브라우저의 개발자 도구 Console에 `document.cookie`를 입력해 확인했습니다.
+- `v2/08-web-to-api` 브랜치의 코드에는 결함 7이 없습니다. 그래서 공격자가 삽입한 스크립트가 `document.cookie`를 통해 토큰을 읽는 것은 재현하지 않았습니다. `v2/09-web-enroll` 브랜치에서 결함 7 상태로 재현합니다.
+- 진단 보고서의 재현은 결함 태그의 코드로 API를 로컬에서 띄워서 했습니다. 결함 4는 Next.js 서버도 띄웠습니다. CI도 같은 태그의 코드로 API를 러너 안에서 띄워 재현하고, 결함 4에서는 Next.js 서버도 띄웁니다. 이 저장소는 배포한 환경이 없어서, 로컬과 CI 러너 밖에서는 재현하지 않았습니다.
