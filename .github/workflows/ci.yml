@@ -9,7 +9,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# 기본 토큰 권한은 모두 끄고, 잡마다 필요한 만큼만 연다.
+# 기본 토큰 권한은 모두 끄고, job마다 필요한 만큼만 연다.
 permissions: {}
 
 concurrency:
@@ -25,7 +25,7 @@ jobs:
       contents: read
     services:
       postgres:
-        # api 잡, 로컬 compose.yaml과 같은 이미지·다이제스트다.
+        # api job, 로컬 compose.yaml과 같은 이미지·다이제스트다.
         image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: enroll
@@ -58,7 +58,7 @@ jobs:
         with:
           node-version: 24
       # Next.js 서버는 로그인과 신청 조회를 API에 보낸다. 그래서 웹의 테스트를 실행하기 전에 API를 빌드하고 DB에 마이그레이션과 시드를 적용한다.
-      # 의존성의 설치 스크립트는 실행하지 않는다(api 잡과 같다).
+      # 의존성의 설치 스크립트는 실행하지 않는다(api job과 같다).
       - name: API 준비
         working-directory: apps/api
         run: |

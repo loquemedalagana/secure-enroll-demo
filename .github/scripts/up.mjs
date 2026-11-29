@@ -217,7 +217,7 @@ async function main() {
   process.on('SIGTERM', () => shutdown(0));
 
   try {
-    // 의존성의 설치 스크립트는 실행하지 않는다(ci.yml의 api 잡과 같다).
+    // 의존성의 설치 스크립트는 실행하지 않는다(ci.yml의 api job과 같다).
     prepare(apiDir, 'apps/api', ['ci', '--ignore-scripts'], ['db:generate', 'build'], apiEnv);
     prepare(webDir, 'apps/web', ['ci'], ['build'], { ...webEnv, NEXT_TELEMETRY_DISABLED: '1' });
 
