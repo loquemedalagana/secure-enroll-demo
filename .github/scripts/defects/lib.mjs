@@ -4,7 +4,7 @@
 //
 // 사용법: node .github/scripts/defects/defect-N.mjs [--expect vulnerable|blocked]
 //   API_BASE 환경 변수로 대상 주소를 바꾼다(기본 http://127.0.0.1:4000).
-//   --expect를 주면 판정이 기대와 다를 때 종료 코드 1로 끝난다.
+//   --expect를 지정하면, 재현 스크립트는 판정이 기대와 다른 경우 종료 코드 1로 끝난다.
 
 export const BASE = process.env.API_BASE ?? 'http://127.0.0.1:4000';
 
