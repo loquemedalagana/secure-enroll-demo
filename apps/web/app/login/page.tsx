@@ -17,6 +17,7 @@ export default function LoginPage() {
       return;
     }
     const data = await res.json();
+    localStorage.setItem('token', data.token);
     window.location.href = data.role === 'admin' ? '/admin' : '/enrollments';
   }
 

@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   }
 
   // Next.js 서버는 API가 발급한 토큰이 포함된 쿠키(session)를 설정한다.
-  const res = NextResponse.json({ ok: true, role });
+  const res = NextResponse.json({ ok: true, role, token });
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
