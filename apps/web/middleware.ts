@@ -1,10 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE, verifySession } from '@/lib/session';
+import { SESSION_COOKIE } from '@/lib/session';
 
-// 1차 관문(로그인 여부)일 뿐이다. 최종 인증·인가는 각 핸들러/페이지가 lib/policy.ts로 직접 판단한다.
-export async function middleware(req: NextRequest) {
-  const session = await verifySession(req.cookies.get(SESSION_COOKIE)?.value);
-  if (session) return NextResponse.next();
+// 미들웨어는 session 쿠키가 있는지만 확인한다. 토큰은 API가 검증한다(lib/auth.ts의 getSession()).
+export function middleware(req: NextRequest) {
+  if (req.cookies.get(SESSION_COOKIE)?.value) return NextResponse.next();
 
   if (req.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });

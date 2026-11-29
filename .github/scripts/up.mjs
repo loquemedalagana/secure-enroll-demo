@@ -9,7 +9,7 @@
 //   2. compose.yaml의 PostgreSQL을 띄우고 마이그레이션과 시드를 실행한다. 시드는 DB의 데이터를 지우고 다시 넣는다.
 //   3. API와 Next.js 서버를 띄운다.
 //
-// 스크립트는 앱의 환경 변수(DATABASE_URL, TOKEN_SECRET, SESSION_SECRET 등)의 값을 각 앱의 .env.example에서 읽는다. 값은 모두 더미다.
+// 스크립트는 앱의 환경 변수(DATABASE_URL, TOKEN_SECRET, API_BASE_URL 등)의 값을 각 앱의 .env.example에서 읽는다. 값은 모두 더미다.
 // 셸에 같은 이름의 환경 변수가 있어도 .env.example의 값을 쓴다.
 // 시드가 DB의 데이터를 지우므로, DATABASE_URL은 compose.yaml의 PostgreSQL만 가리켜야 하기 때문이다.
 //
