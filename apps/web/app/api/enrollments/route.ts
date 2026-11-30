@@ -22,13 +22,13 @@ export async function POST(req: Request) {
   const invalid = await rejectByCsrfToken(req, session.token);
   if (invalid) return invalid;
 
-  // request body에서 courseId와 phone만 골라 API에 보낸다. 값은 API가 확인한다.
+  // request body에서 courseId, phone, memo만 골라 API에 보낸다. 값은 API가 확인한다. memo가 없으면 JSON.stringify가 필드를 빼고 보낸다.
   // 신청자는 API가 access token의 사용자로 정한다. Next.js 서버는 사용자 id를 보내지 않는다.
   const body = await req.json().catch(() => null);
   const created = await requestApi<Enrollment>('/enrollments', {
     method: 'POST',
     token: session.token,
-    body: { courseId: body?.courseId, phone: body?.phone },
+    body: { courseId: body?.courseId, phone: body?.phone, memo: body?.memo },
   });
   if (created.status === 201 && created.body) return NextResponse.json({ id: created.body.id }, { status: 201 });
   const error = PASS_THROUGH[created.status];
