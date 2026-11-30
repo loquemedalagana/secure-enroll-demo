@@ -68,11 +68,12 @@ test('쿠키 보안 속성: Next.js 서버는 로그인 응답의 refresh 쿠키
   assert.equal(attributes.path, '/');
 });
 
-test('쿠키의 Max-Age: Next.js 서버는 로그인 응답에서 session 쿠키를 먼저 설정하고, session 쿠키의 Max-Age는 refresh 쿠키의 Max-Age보다 작음', async () => {
+test('쿠키의 Max-Age: Next.js 서버는 로그인 응답에서 session 쿠키를 먼저 설정하고, session 쿠키의 Max-Age는 870(access token의 유효 기간 900초에서 30을 뺀 값)이며 refresh 쿠키의 Max-Age보다 작음', async () => {
   const res = await login({ 'content-type': 'application/json' });
   assert.equal(res.status, 200);
   assert.ok(res.headers.getSetCookie()[0].startsWith('session='), '첫 Set-Cookie 헤더가 session 쿠키가 아님');
   const session = Number(cookieAttributes(res, 'session')['max-age']);
   const refresh = Number(cookieAttributes(res, 'refresh')['max-age']);
+  assert.equal(session, 870);
   assert.ok(session > 0 && refresh > session, `session Max-Age ${session}, refresh Max-Age ${refresh}`);
 });

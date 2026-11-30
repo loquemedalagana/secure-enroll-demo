@@ -25,11 +25,11 @@ function readCookie(res, name) {
   return { value: pair.slice(name.length + 1), maxAge: maxAge ? Number(maxAge[1]) : null };
 }
 
-async function loginStudent1() {
+async function login(username = 'student1') {
   const res = await fetch(`${BASE}/api/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ username: 'student1', password: 'student1-pass' }),
+    body: JSON.stringify({ username, password: `${username}-pass` }),
   });
   assert.equal(res.status, 200);
   return { session: readCookie(res, 'session').value, refresh: readCookie(res, 'refresh').value, csrf: readCookie(res, 'csrf').value };
@@ -40,7 +40,7 @@ function get(path, cookie) {
 }
 
 test('refresh token 교체: Next.js 서버는 session 쿠키 없이 refresh 쿠키만 포함된 요청에서 refresh token을 교체하고, 같은 요청에 200으로 응답함', async () => {
-  const { refresh } = await loginStudent1();
+  const { refresh } = await login();
   const res = await get('/api/enrollments/e1', `refresh=${refresh}`);
   assert.equal(res.status, 200);
   const session = readCookie(res, 'session');
@@ -48,11 +48,12 @@ test('refresh token 교체: Next.js 서버는 session 쿠키 없이 refresh 쿠�
   assert.ok(session && session.value.length > 0, '응답에 session 쿠키가 없음');
   assert.ok(next && next.value.length > 0, '응답에 refresh 쿠키가 없음');
   assert.ok(next.value !== refresh, '교체한 refresh token이 요청의 refresh token과 같음');
+  assert.equal(session.maxAge, 870);
   assert.ok(next.maxAge > session.maxAge, 'refresh 쿠키의 Max-Age가 session 쿠키의 Max-Age보다 크지 않음');
 });
 
 test('refresh token 교체: Next.js 서버는 교체한 뒤의 refresh token으로 다시 교체함', async () => {
-  const { refresh } = await loginStudent1();
+  const { refresh } = await login();
   const first = readCookie(await get('/api/enrollments/e1', `refresh=${refresh}`), 'refresh').value;
   const res = await get('/api/enrollments/e1', `refresh=${first}`);
   assert.equal(res.status, 200);
@@ -60,12 +61,14 @@ test('refresh token 교체: Next.js 서버는 교체한 뒤의 refresh token으�
 });
 
 test('재사용 탐지: Next.js 서버는 이미 교체한 refresh token이 포함된 /api/ 요청에 401로 응답하고 refresh 쿠키를 지움', async () => {
-  const { refresh } = await loginStudent1();
-  assert.equal((await get('/api/enrollments/e1', `refresh=${refresh}`)).status, 200);
+  // API는 이 요청에서 student3의 refresh token을 모두 폐기한다. 그래서 다른 테스트 파일이 쓰지 않는 student3으로 실행한다.
+  const { refresh } = await login('student3');
+  // student3은 신청이 없으므로, 첫 요청은 내 신청 내역 화면(/enrollments)으로 보내 교체한다.
+  assert.equal((await get('/enrollments', `refresh=${refresh}`)).status, 200);
   const res = await get('/api/enrollments/e1', `refresh=${refresh}`);
   assert.equal(res.status, 401);
   assert.equal(readCookie(res, 'refresh')?.maxAge, 0);
-  assert.equal(readCookie(res, 'session'), null);
+  assert.ok(readCookie(res, 'session') === null, '응답에 session 쿠키가 있음');
 });
 
 test('refresh token 교체: Next.js 서버는 API에 없는 refresh token이 포함된 화면 요청을 /login으로 이동시키고 refresh 쿠키를 지움', async () => {
@@ -85,22 +88,24 @@ function logout(headers, cookie) {
   return fetch(`${BASE}/api/logout`, { method: 'POST', headers: { ...headers, cookie }, body: '{}' });
 }
 
-test('로그아웃 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 로그아웃 요청에 415로 응답하고 쿠키를 지우지 않음', async () => {
-  const { session, refresh } = await loginStudent1();
+test('로그아웃 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 로그아웃 요청에 415로 응답하고, 쿠키를 지우지 않으며 그 refresh token을 폐기하지 않음', async () => {
+  const { session, refresh } = await login();
   const res = await logout({ 'content-type': 'text/plain' }, `session=${session}; refresh=${refresh}`);
   assert.equal(res.status, 415);
-  assert.equal(res.headers.getSetCookie().length, 0);
+  assert.equal(res.headers.getSetCookie().length, 0);  // API에서 refresh token이 폐기되지 않았으므로, 같은 refresh token으로 교체할 수 있다.
+  assert.equal((await get('/api/enrollments/e1', `refresh=${refresh}`)).status, 200);
 });
 
-test('로그아웃 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 로그아웃 요청에 403으로 응답하고 쿠키를 지우지 않음', async () => {
-  const { session, refresh } = await loginStudent1();
+test('로그아웃 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 로그아웃 요청에 403으로 응답하고, 쿠키를 지우지 않으며 그 refresh token을 폐기하지 않음', async () => {
+  const { session, refresh } = await login();
   const res = await logout({ 'content-type': 'application/json', origin: 'https://evil.example' }, `session=${session}; refresh=${refresh}`);
   assert.equal(res.status, 403);
-  assert.equal(res.headers.getSetCookie().length, 0);
+  assert.equal(res.headers.getSetCookie().length, 0);  // API에서 refresh token이 폐기되지 않았으므로, 같은 refresh token으로 교체할 수 있다.
+  assert.equal((await get('/api/enrollments/e1', `refresh=${refresh}`)).status, 200);
 });
 
 test('로그아웃: Next.js 서버는 로그아웃 요청에 204로 응답하고 두 쿠키를 지우며, 그 refresh token으로는 교체하지 못함', async () => {
-  const { session, refresh, csrf } = await loginStudent1();
+  const { session, refresh, csrf } = await login();
   const res = await logout({ 'content-type': 'application/json', origin: BASE, 'x-csrf-token': csrf }, `session=${session}; refresh=${refresh}`);
   assert.equal(res.status, 204);
   assert.equal(readCookie(res, 'session')?.maxAge, 0);
