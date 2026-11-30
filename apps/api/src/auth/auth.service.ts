@@ -94,6 +94,14 @@ export class AuthService {
     };
   }
 
+  // POST /auth/logout: 요청에 포함된 refresh token의 행을 폐기하고, 행이 없거나 이미 폐기된 행이어도 오류를 throw하지 않는다.
+  async logout(refreshToken: string): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { tokenHash: hashRefreshToken(refreshToken), revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   // familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면, userId가 같은 행을 모두 폐기한다.
   // familyId가 같은 행이 모두 폐기됐거나 만료됐으면 아무 행도 폐기하지 않는다.
   // 확인하는 count와 폐기하는 updateMany는 lockUser를 먼저 실행하는 트랜잭션 하나로 실행한다.

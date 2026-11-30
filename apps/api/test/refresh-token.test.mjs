@@ -237,3 +237,55 @@ test('서버 로그에 refresh token 값이 없음 (로그인 응답, POST /auth
   assert.ok(!output.includes(rotated), 'POST /auth/refresh가 발급한 refresh token이 서버 로그에 있습니다');
   assert.ok(!output.includes(unknown), '존재하지 않는 refresh token이 서버 로그에 있습니다');
 });
+
+// ---- POST /auth/logout ----
+
+function logout(body) {
+  return fetch(`${server.base}/auth/logout`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+test('POST /auth/logout: API는 Authorization 헤더 없이 refresh token만 포함된 요청에 204로 응답하고, 요청에 포함된 refresh token의 행을 폐기함', async () => {
+  const { refreshToken } = await login('student4');
+  const res = await logout({ refreshToken });
+  assert.equal(res.status, 204);
+  assert.equal(await res.text(), '');
+  assert.equal((await rowOf(refreshToken)).revoked, true);
+  assert.equal((await refresh({ refreshToken })).status, 401);
+});
+
+test('POST /auth/logout: API는 존재하지 않는 refresh token과 이미 폐기된 refresh token이 포함된 요청에도 204로 응답함', async () => {
+  assert.equal((await logout({ refreshToken: UNKNOWN })).status, 204);
+  const { refreshToken } = await login('student4');
+  assert.equal((await logout({ refreshToken })).status, 204);
+  assert.equal((await logout({ refreshToken })).status, 204);
+});
+
+test('POST /auth/logout: API는 request body가 없거나, refreshToken이 문자열이 아니거나 43자가 아니거나, 선언하지 않은 필드가 있는 요청에 400으로 응답함', async () => {
+  const noBody = await fetch(`${server.base}/auth/logout`, { method: 'POST' });
+  assert.equal(noBody.status, 400);
+  for (const body of [{}, { refreshToken: 1 }, { refreshToken: ['x'] }, { refreshToken: '' }, { refreshToken: 'A'.repeat(42) }, { refreshToken: 'A'.repeat(44) }, { refreshToken: UNKNOWN, role: 'admin' }]) {
+    const res = await logout(body);
+    assert.equal(res.status, 400, JSON.stringify(Object.keys(body)));
+    assert.equal((await res.json()).error, 'bad_request');
+  }
+});
+
+test('POST /auth/refresh: API는 POST /auth/logout으로 폐기된 refresh token이 포함된 요청에 401로만 응답하고, familyId가 다른 행은 폐기하지 않음', async () => {
+  // student6이 노트북과 휴대폰에서 로그인한 뒤, 노트북의 refresh token으로 POST /auth/logout을 보낸다.
+  const laptop = (await login('student6')).refreshToken;
+  const phone = (await login('student6')).refreshToken;
+  assert.equal((await logout({ refreshToken: laptop })).status, 204);
+  assert.equal((await refresh({ refreshToken: laptop })).status, 401);
+  assert.equal((await rowOf(phone)).revoked, false);
+  assert.equal((await refresh({ refreshToken: phone })).status, 200);
+});
+
+test('서버 로그에 refresh token 값이 없음 (POST /auth/logout의 request body)', async () => {
+  const { refreshToken } = await login('admin1');
+  assert.equal((await logout({ refreshToken })).status, 204);
+  assert.ok(!server.output().includes(refreshToken), 'POST /auth/logout에 보낸 refresh token이 서버 로그에 있습니다');
+});

@@ -28,6 +28,13 @@ export class AuthController {
     return this.auth.refresh(body.refreshToken);
   }
 
+  @Public()
+  @Post('logout')
+  @HttpCode(204)
+  logout(@Body() body: RefreshTokenDto): Promise<void> {
+    return this.auth.logout(body.refreshToken);
+  }
+
   // 요청한 사람의 id와 역할로 응답한다.
   @Get('me')
   @Authorize('self:read')
