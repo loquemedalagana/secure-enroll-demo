@@ -159,7 +159,7 @@ function logout(cookie, csrf) {
   });
 }
 
-test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 있고 요청 헤더에 X-CSRF-Token이 없거나 다른 로그아웃 요청에 403으로 응답하고 쿠키를 지우지 않음', async () => {
+test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 있는 로그아웃 요청 가운데, 요청 헤더에 X-CSRF-Token이 없는 요청과 X-CSRF-Token의 CSRF token이 로그인한 학생의 CSRF token과 다른 요청에 403으로 응답하고 쿠키를 삭제하지 않음', async () => {
   const { pairs } = await loginStudent6();
   const cookie = pairs.join('; ');
   for (const csrf of [undefined, 'C'.repeat(43)]) {
@@ -169,7 +169,7 @@ test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 있고 요�
   }
 });
 
-test('로그아웃: Next.js 서버는 session 쿠키가 없는 로그아웃 요청에는 CSRF token을 확인하지 않고 204로 응답함', async () => {
+test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 없는 로그아웃 요청에는 CSRF token을 확인하지 않고 204로 응답함', async () => {
   const { pairs } = await loginStudent6();
   const withoutSession = pairs.filter((pair) => !pair.startsWith('session=')).join('; ');
   const res = await logout(withoutSession);

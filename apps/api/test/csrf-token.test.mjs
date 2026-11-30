@@ -36,7 +36,7 @@ async function csrfTokenHashOf(refreshToken) {
   return rows[0]?.csrfTokenHash;
 }
 
-test('로그인: API는 로그인 응답에 CSRF token(base64url 형식, 43자)을 포함하고, DB의 refresh_tokens 테이블에는 CSRF token의 SHA-256 해시만 저장함', async () => {
+test('CSRF token 발급: API는 로그인 응답에 CSRF token(base64url 형식, 43자)을 포함하고, DB의 refresh_tokens 테이블에는 CSRF token의 SHA-256 해시만 저장함', async () => {
   const { csrfToken, refreshToken } = await login('student3');
   assert.ok(typeof csrfToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(csrfToken), 'csrfToken이 base64url 43자가 아닙니다');
   assert.ok((await csrfTokenHashOf(refreshToken)) === sha256(csrfToken), 'csrfTokenHash가 CSRF token의 SHA-256 해시가 아닙니다');
@@ -44,7 +44,7 @@ test('로그인: API는 로그인 응답에 CSRF token(base64url 형식, 43자)�
   assert.equal(rows[0].n, 0, 'CSRF token의 값이 저장된 행이 있습니다');
 });
 
-test('POST /auth/refresh: API는 refresh token을 교체해도 CSRF token의 해시(csrfTokenHash)를 바꾸지 않고, 응답에는 CSRF token을 포함하지 않음', async () => {
+test('CSRF token 발급: API는 refresh token을 교체해도 CSRF token의 해시(csrfTokenHash)를 바꾸지 않고, 응답에는 CSRF token을 포함하지 않음', async () => {
   const { csrfToken, refreshToken } = await login('student4');
   const res = await fetch(`${server.base}/auth/refresh`, {
     method: 'POST',
@@ -72,19 +72,19 @@ function verify(csrfToken, token) {
   });
 }
 
-test('POST /auth/verify-csrf: API는 요청한 사용자에게 발급한 CSRF token이면 204로 응답함', async () => {
+test('CSRF token 확인: API는 요청한 사용자에게 발급한 CSRF token이면 204로 응답함', async () => {
   const { token, csrfToken } = await login('student5');
   assert.equal((await verify(csrfToken, token)).status, 204);
 });
 
-test('POST /auth/verify-csrf: API는 다른 사용자의 CSRF token이나 API가 발급하지 않은 CSRF token을 보내면 403으로 응답함', async () => {
+test('CSRF token 확인: API는 다른 사용자의 CSRF token이나 API가 발급하지 않은 CSRF token을 보내면 403으로 응답함', async () => {
   const mine = await login('student5');
   const other = await login('student6');
   assert.equal((await verify(other.csrfToken, mine.token)).status, 403);
   assert.equal((await verify('C'.repeat(43), mine.token)).status, 403);
 });
 
-test('POST /auth/verify-csrf: API는 이미 로그아웃한 사용자의 CSRF token이면 403으로 응답함', async () => {
+test('CSRF token 확인: API는 이미 로그아웃한 사용자의 CSRF token이면 403으로 응답함', async () => {
   const { token, csrfToken, refreshToken } = await login('student5');
   const out = await fetch(`${server.base}/auth/logout`, {
     method: 'POST',
@@ -95,7 +95,7 @@ test('POST /auth/verify-csrf: API는 이미 로그아웃한 사용자의 CSRF to
   assert.equal((await verify(csrfToken, token)).status, 403);
 });
 
-test('POST /auth/verify-csrf: API는 Authorization 헤더가 포함되지 않은 요청에 401로, csrfToken이 43자가 아닌 요청에 400으로 응답함', async () => {
+test('CSRF token 확인: API는 Authorization 헤더가 포함되지 않은 요청에 401로, csrfToken이 43자가 아닌 요청에 400으로 응답함', async () => {
   const { token, csrfToken } = await login('student5');
   assert.equal((await verify(csrfToken)).status, 401);
   assert.equal((await verify('short', token)).status, 400);
