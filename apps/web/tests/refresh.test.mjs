@@ -92,7 +92,7 @@ test('로그아웃 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 
   assert.equal(res.headers.getSetCookie().length, 0);
 });
 
-test('로그아웃 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 로그아웃 요청에 403으로 응답하고 쿠키를 지우지 않음', async () => {
+test('로그아웃 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 로그아웃 요청에 403으로 응답하고 쿠키를 지우지 않음', async () => {
   const { session, refresh } = await loginStudent1();
   const res = await logout({ 'content-type': 'application/json', origin: 'https://evil.example' }, `session=${session}; refresh=${refresh}`);
   assert.equal(res.status, 403);

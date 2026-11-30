@@ -27,7 +27,7 @@ test('로그인 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 로
   assert.equal(res.headers.get('set-cookie'), null);
 });
 
-test('로그인 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소(Next.js 서버의 주소)와 다른 로그인 요청에 403으로 응답하고 쿠키를 설정하지 않음', async () => {
+test('로그인 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소(Next.js 서버의 주소)와 다른 곳에서 온 로그인 요청에 403으로 응답하고 쿠키를 설정하지 않음', async () => {
   const res = await login({ 'content-type': 'application/json', origin: 'https://evil.example' });
   assert.equal(res.status, 403);
   assert.equal(res.headers.get('set-cookie'), null);
