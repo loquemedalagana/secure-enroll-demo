@@ -25,7 +25,8 @@ export default async function MyEnrollments() {
       <ul>
         {mine.map((e) => (
           <li key={e.id}>
-            {titleOf(e.courseId)} — <a href={`/api/enrollments/${e.id}`}>상세(JSON)</a>
+            {titleOf(e.courseId)} — <a href={`/api/enrollments/${e.id}`}>상세(JSON)</a> ·{' '}
+            <a href={`/api/enrollments/${e.id}/cancel`}>취소</a>
           </li>
         ))}
       </ul>
