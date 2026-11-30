@@ -97,7 +97,7 @@ test('POST /auth/refresh: API는 Authorization 헤더 없이 유효한 refresh t
   const body = await res.json();
   assert.deepEqual(Object.keys(body).sort(), ['expiresIn', 'refreshToken', 'refreshTokenExpiresIn', 'token']);
   assert.equal(verifyToken(body.token, TOKEN_SECRET)?.sub, 'u4');
-  assert.equal(body.expiresIn, 3600);
+  assert.equal(body.expiresIn, 900);
   assert.ok(/^[A-Za-z0-9_-]{43}$/.test(body.refreshToken) && body.refreshToken !== refreshToken, '새 refresh token이 아닙니다');
   // 로그인한 뒤 1분 안에 교체했으므로 남은 초는 7일보다 1분 이상 짧지 않다.
   assert.ok(body.refreshTokenExpiresIn <= REFRESH_TOKEN_TTL_SECONDS && body.refreshTokenExpiresIn > REFRESH_TOKEN_TTL_SECONDS - 60);

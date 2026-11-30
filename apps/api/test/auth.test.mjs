@@ -28,7 +28,7 @@ test('로그인: API는 아이디와 비밀번호를 올바르게 입력한 로�
   assert.equal(res.headers.get('cache-control'), 'no-store');
   const body = await res.json();
   assert.deepEqual(Object.keys(body).sort(), ['expiresIn', 'refreshToken', 'refreshTokenExpiresIn', 'token']);
-  assert.equal(body.expiresIn, 3600);
+  assert.equal(body.expiresIn, 900);
   assert.equal(verifyToken(body.token, TOKEN_SECRET)?.sub, 'u1');
 });
 
@@ -152,8 +152,8 @@ test('API는 토큰의 헤더를 {"alg":"none","typ":"JWT"}로 바꾼 토큰으�
 });
 
 test('API는 만료된 토큰으로 온 요청에 401로 응답함', async () => {
-  // 서버와 같은 키로, 발급 시각을 1시간 1초 전으로 해서 만든다.
-  const expired = issueToken('u1', TOKEN_SECRET, Date.now() - 3601 * 1000);
+  // 서버와 같은 키로, 발급 시각을 15분 1초 전으로 해서 만든다.
+  const expired = issueToken('u1', TOKEN_SECRET, Date.now() - 901 * 1000);
   await assertUnauthorized(await me(`Bearer ${expired}`), '만료');
   // 같은 키로 지금 발급한 토큰에는 API가 200으로 응답한다. 앞의 401이 만료 때문이라는 것을 확인한다.
   assert.equal((await me(`Bearer ${issueToken('u1', TOKEN_SECRET)}`)).status, 200);
