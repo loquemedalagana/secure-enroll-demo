@@ -124,7 +124,7 @@ test('세션 관리(refresh token 교체): API는 요청으로 받은 refresh to
   assert.equal(row.expiresAtMs, before.expiresAtMs);
 });
 
-test('입력값 검증: API는 POST /auth/refresh 요청에 request body가 없는 경우, refreshToken이 43자의 문자열이 아닌 경우, 선언하지 않은 필드가 포함된 경우에 400으로 응답함', async () => {
+test('입력값 검증: API는 POST /auth/refresh 요청에 request body가 없거나, refreshToken이 43자의 문자열이 아니거나, 선언하지 않은 필드가 포함된 경우 400으로 응답함', async () => {
   const noBody = await fetch(`${server.base}/auth/refresh`, { method: 'POST' });
   assert.equal(noBody.status, 400);
   for (const body of [{}, { refreshToken: 1 }, { refreshToken: ['x'] }, { refreshToken: '' }, { refreshToken: 'A'.repeat(42) }, { refreshToken: 'A'.repeat(44) }, { refreshToken: UNKNOWN, role: 'admin' }]) {
@@ -282,7 +282,7 @@ test('세션 관리(로그아웃): API는 발급한 적이 없는 refresh token�
   assert.equal((await logout({ refreshToken })).status, 204);
 });
 
-test('입력값 검증: API는 POST /auth/logout 요청에 request body가 없는 경우, refreshToken이 43자의 문자열이 아닌 경우, 선언하지 않은 필드가 포함된 경우에 400으로 응답함', async () => {
+test('입력값 검증: API는 POST /auth/logout 요청에 request body가 없거나, refreshToken이 43자의 문자열이 아니거나, 선언하지 않은 필드가 포함된 경우 400으로 응답함', async () => {
   const noBody = await fetch(`${server.base}/auth/logout`, { method: 'POST' });
   assert.equal(noBody.status, 400);
   for (const body of [{}, { refreshToken: 1 }, { refreshToken: ['x'] }, { refreshToken: '' }, { refreshToken: 'A'.repeat(42) }, { refreshToken: 'A'.repeat(44) }, { refreshToken: UNKNOWN, role: 'admin' }]) {
