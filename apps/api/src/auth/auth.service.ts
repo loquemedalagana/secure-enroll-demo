@@ -106,11 +106,16 @@ export class AuthService {
     };
   }
 
-  // POST /auth/logout: 요청에 포함된 refresh token의 행을 폐기하고, 행이 없거나 이미 폐기된 행이어도 오류를 throw하지 않는다.
+  // POST /auth/logout: 요청에 포함된 refresh token과 familyId가 같은 행을 모두 폐기한다. 행이 없거나 이미 폐기된 행이어도 오류를 throw하지 않는다.
   async logout(refreshToken: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
-      where: { tokenHash: hashRefreshToken(refreshToken), revokedAt: null },
-      data: { revokedAt: new Date() },
+    const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(refreshToken) } });
+    if (!row) return;
+    // 요청에 포함된 refresh token이 이미 교체되어 폐기된 경우에도, familyId가 같은 행 가운데 폐기되지 않은 행을 모두 폐기한다.
+    // 그래서 공격자가 먼저 교체해 얻은 refresh token과, 로그아웃과 동시에 다른 탭에서 교체한 refresh token도 로그아웃 뒤에 쓸 수 없다.
+    // 교체 트랜잭션과 같이 lockUser를 먼저 실행해서, 진행 중인 교체 트랜잭션이 저장한 새 행도 폐기한다.
+    await this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, row.userId);
+      await tx.refreshToken.updateMany({ where: { familyId: row.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
     });
   }
 

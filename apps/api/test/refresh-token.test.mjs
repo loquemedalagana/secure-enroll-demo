@@ -284,6 +284,17 @@ test('POST /auth/refresh: API는 POST /auth/logout으로 폐기된 refresh token
   assert.equal((await refresh({ refreshToken: phone })).status, 200);
 });
 
+test('POST /auth/logout: API는 이미 교체되어 폐기된 refresh token이 포함된 요청에도 familyId가 같은 행을 모두 폐기함', async () => {
+  // 공격자가 student4의 refresh token 1을 먼저 교체해 refresh token 2를 받은 뒤, student4가 refresh token 1로 로그아웃한다.
+  const first = (await login('student4')).refreshToken;
+  const res = await refresh({ refreshToken: first });
+  assert.equal(res.status, 200);
+  const second = (await res.json()).refreshToken;
+  assert.equal((await logout({ refreshToken: first })).status, 204);
+  assert.equal((await rowOf(second)).revoked, true);
+  assert.equal((await refresh({ refreshToken: second })).status, 401);
+});
+
 test('서버 로그에 refresh token 값이 없음 (POST /auth/logout의 request body)', async () => {
   const { refreshToken } = await login('admin1');
   assert.equal((await logout({ refreshToken })).status, 204);
