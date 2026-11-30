@@ -89,7 +89,7 @@ function logout(headers, cookie) {
   return fetch(`${BASE}/api/logout`, { method: 'POST', headers: { ...headers, cookie }, body: '{}' });
 }
 
-test('로그아웃 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 로그아웃 요청에 415로 응답하고, 쿠키를 삭제하지 않으며 API는 refresh token을 폐기하지 않음', async () => {
+test('로그아웃 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 로그아웃 요청에 415로 응답하고 쿠키를 삭제하지 않음. API는 refresh token을 폐기하지 않음', async () => {
   const { session, refresh } = await login();
   const res = await logout({ 'content-type': 'text/plain' }, `session=${session}; refresh=${refresh}`);
   assert.equal(res.status, 415);
@@ -97,7 +97,7 @@ test('로그아웃 CSRF 방어: Next.js 서버는 Content-Type이 text/plain인 
   assert.equal((await get('/api/enrollments/e1', `refresh=${refresh}`)).status, 200);
 });
 
-test('로그아웃 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 로그아웃 요청에 403으로 응답하고, 쿠키를 삭제하지 않으며 API는 refresh token을 폐기하지 않음', async () => {
+test('로그아웃 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 로그아웃 요청에 403으로 응답하고 쿠키를 삭제하지 않음. API는 refresh token을 폐기하지 않음', async () => {
   const { session, refresh } = await login();
   const res = await logout({ 'content-type': 'application/json', origin: 'https://evil.example' }, `session=${session}; refresh=${refresh}`);
   assert.equal(res.status, 403);
