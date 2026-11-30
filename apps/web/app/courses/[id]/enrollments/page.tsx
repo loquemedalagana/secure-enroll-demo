@@ -35,6 +35,7 @@ export default async function RosterPage({ params }: { params: { id: string } })
               <td>{e.userId}</td>
               <td>{e.phone}</td>
               {/* 메모 입력 칸(contenteditable)이 만드는 HTML의 서식(<b>, <div>)을 보여 준다. 출력하기 전에 허용 목록으로 sanitize한다. */}
+              {/* oxlint-disable-next-line react/no-danger -- 수강생 명단 화면은 메모를 sanitizeHtml(e.memo, MEMO_ALLOWLIST)로 sanitize한 뒤에 출력한다. sanitizeHtml을 지우지 않는다. */}
               <td dangerouslySetInnerHTML={{ __html: sanitizeHtml(e.memo, MEMO_ALLOWLIST) }} />
             </tr>
           ))}
