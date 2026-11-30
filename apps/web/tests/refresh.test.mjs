@@ -60,7 +60,7 @@ test('세션 관리(refresh token 교체): Next.js 서버는 교체로 발급된
   assert.ok(readCookie(res, 'refresh')?.value, '응답에 refresh 쿠키가 없음');
 });
 
-test('재사용 탐지(유예 시간): Next.js 서버는 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면 /api/ 요청에 401로 응답하고 refresh 쿠키를 삭제하지 않으며, 새로 발급된 refresh token으로는 200으로 응답함', async () => {
+test('재사용 탐지(유예 시간): Next.js 서버는 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면 /api/ 요청에 401로 응답하고 refresh 쿠키를 삭제하지 않으며, 새로 발급된 refresh token을 받으면 200으로 응답함', async () => {
   const { refresh } = await login('student3');
   // student3은 신청이 없으므로, 첫 요청은 내 신청 내역 화면(/enrollments)으로 보내 교체한다.
   const first = await get('/enrollments', `refresh=${refresh}`);

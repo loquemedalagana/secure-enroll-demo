@@ -187,7 +187,7 @@ test('재사용 탐지: API는 이미 폐기된 refresh token을 받아도, 같�
   assert.equal((await refresh({ refreshToken: relogin })).status, 200);
 });
 
-test('재사용 탐지(유예 시간): API는 같은 refresh token을 보낸 요청 두 개를 동시에 받으면 한 요청에만 200으로 응답하고, 이 응답으로 발급한 refresh token은 폐기하지 않음', async () => {
+test('재사용 탐지(유예 시간): API는 같은 refresh token을 보낸 요청 두 개를 동시에 받으면 한 요청에만 200으로 응답하고, 200 응답을 통해 발급한 refresh token은 폐기하지 않음', async () => {
   for (let round = 0; round < 5; round++) {
     const { refreshToken } = await login('student2');
     const results = await Promise.all([refresh({ refreshToken }), refresh({ refreshToken })]);
@@ -217,7 +217,7 @@ test('세션 관리(refresh token 교체): API는 교체 응답의 refreshTokenE
   assert.ok(refreshTokenExpiresIn <= 600 && refreshTokenExpiresIn > 540, `refreshTokenExpiresIn: ${refreshTokenExpiresIn}`);
 });
 
-test('재사용 탐지: API는 이미 폐기된 refresh token을 받은 요청을 처리하는 동안 같은 사용자의 교체 트랜잭션이 커밋되면, 그 트랜잭션에서 발급된 refresh token도 폐기함', async () => {
+test('재사용 탐지: API는 이미 폐기된 refresh token을 받은 요청을 처리하는 동안 같은 사용자의 교체 트랜잭션이 커밋되면, 커밋된 교체 트랜잭션에서 발급된 refresh token도 폐기함', async () => {
   const first = (await login('instructor1')).refreshToken;
   const second = (await (await refresh({ refreshToken: first })).json()).refreshToken;
   const third = randomBytes(32).toString('base64url');
