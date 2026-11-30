@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './current-user.js';
 import { hashCsrfToken, newCsrfToken } from './csrf-token.js';
 import { hashPassword, verifyPassword } from './password.js';
-import { REFRESH_TOKEN_TTL_SECONDS, hashRefreshToken, newRefreshToken } from './refresh-token.js';
+import { REFRESH_TOKEN_TTL_SECONDS, ROTATION_GRACE_SECONDS, hashRefreshToken, newRefreshToken } from './refresh-token.js';
 import { TOKEN_TTL_SECONDS, issueToken, verifyToken } from './token.js';
 
 export type LoginResult = { token: string; expiresIn: number; refreshToken: string; refreshTokenExpiresIn: number };
@@ -67,7 +67,9 @@ export class AuthService {
     const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(refreshToken) } });
     if (!row) throw new UnauthorizedException();
     if (row.revokedAt !== null) {
-      await this.revokeUserTokensIfFamilyActive(row, nowMs);
+      // 교체한 지 ROTATION_GRACE_SECONDS초가 지나지 않은 refresh token이면 아무 행도 폐기하지 않는다(유예 시간).
+      // 탭 두 개가 같은 refresh token을 동시에 보낸 경우에 사용자의 refresh token이 모두 폐기되지 않게 하기 위해서다.
+      if (!(await this.inRotationGrace(row.id))) await this.revokeUserTokensIfFamilyActive(row, nowMs);
       throw new UnauthorizedException();
     }
     if (row.expiresAt.getTime() <= nowMs) throw new UnauthorizedException();
@@ -76,10 +78,8 @@ export class AuthService {
     // updateMany에 revokedAt: null 조건을 붙인다. 같은 refresh token이 포함된 요청 두 개가 동시에 와도 count가 1인 요청은 하나뿐이다.
     const rotated = await this.prisma.$transaction(async (tx) => {
       await lockUser(tx, row.userId);
-      const { count } = await tx.refreshToken.updateMany({
-        where: { id: row.id, revokedAt: null },
-        data: { revokedAt: new Date(nowMs) },
-      });
+      // 교체로 폐기한 시각(rotatedAt)은 유예 시간과 같이 DB의 now()로 기록한다. API 서버와 DB의 시각이 달라도 같은 시계로 비교하기 위해서다.
+      const count = await tx.$executeRaw`UPDATE refresh_tokens SET "revokedAt" = now(), "rotatedAt" = now() WHERE id = ${row.id} AND "revokedAt" IS NULL`;
       if (count !== 1) return false;
       await tx.refreshToken.create({
         data: {
@@ -95,7 +95,7 @@ export class AuthService {
     // 같은 refresh token이 포함된 요청을 API가 먼저 처리하면서 행을 폐기했으면 updateMany의 count는 0이다.
     // count가 0인 요청은 폐기된 refresh token이 포함된 요청과 같게 처리한다.
     if (!rotated) {
-      await this.revokeUserTokensIfFamilyActive(row, nowMs);
+      if (!(await this.inRotationGrace(row.id))) await this.revokeUserTokensIfFamilyActive(row, nowMs);
       throw new UnauthorizedException();
     }
     return {
@@ -127,6 +127,12 @@ export class AuthService {
       select: { id: true },
     });
     if (!row) throw new ForbiddenException();
+  }
+
+  // 행이 교체로 폐기됐고, 폐기한 지 ROTATION_GRACE_SECONDS초가 지나지 않았으면 true를 반환한다. 시각은 DB의 now()로 비교한다.
+  private async inRotationGrace(id: string): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`SELECT id FROM refresh_tokens WHERE id = ${id} AND "rotatedAt" > now() - make_interval(secs => ${ROTATION_GRACE_SECONDS})`;
+    return rows.length === 1;
   }
 
   // familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면, userId가 같은 행을 모두 폐기한다.

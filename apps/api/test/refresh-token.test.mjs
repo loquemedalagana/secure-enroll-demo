@@ -89,6 +89,11 @@ function refresh(body) {
 // 존재하지 않는 refresh token. 형식(base64url 43자)은 API가 발급하는 refresh token과 같다.
 const UNKNOWN = 'A'.repeat(43);
 
+// 교체로 폐기한 시각을 유예 시간(30초)보다 앞으로 옮긴다. 유예 시간이 지난 뒤에 같은 refresh token이 온 경우를 만든다.
+async function passGrace(refreshToken) {
+  await db.query(`update refresh_tokens set "rotatedAt" = "rotatedAt" - interval '31 seconds' where "tokenHash" = $1`, [sha256(refreshToken)]);
+}
+
 test('POST /auth/refresh: API는 Authorization 헤더 없이 유효한 refresh token만 포함된 요청에 200으로 응답하고, 새 access token과 새 refresh token을 발급함', async () => {
   const { refreshToken } = await login('student4');
   const res = await refresh({ refreshToken });
@@ -150,7 +155,8 @@ test('POST /auth/refresh: API는 이미 폐기된 refresh token이 포함된 요
   const phone1 = (await login('student5')).refreshToken;
   const laptop2 = (await (await refresh({ refreshToken: laptop1 })).json()).refreshToken;
 
-  // 공격자가 노트북에서 교체로 폐기된 laptop1을 POST /auth/refresh로 보낸다.
+  // 유예 시간이 지난 뒤에 공격자가 노트북에서 교체로 폐기된 laptop1을 POST /auth/refresh로 보낸다.
+  await passGrace(laptop1);
   const reused = await refresh({ refreshToken: laptop1 });
   assert.equal(reused.status, 401);
   assert.deepEqual(await reused.json(), { error: 'unauthorized' });
@@ -166,6 +172,7 @@ test('POST /auth/refresh: API는 familyId가 같은 행이 모두 폐기됐거�
   // familyId가 같은 행이 모두 폐기된 경우: 테스트는 교체로 폐기된 laptop1을 POST /auth/refresh로 다시 보낸다. API가 student6의 행을 모두 폐기한 뒤에 student6이 다시 로그인한다.
   const laptop1 = (await login('student6')).refreshToken;
   await refresh({ refreshToken: laptop1 });
+  await passGrace(laptop1);
   assert.equal((await refresh({ refreshToken: laptop1 })).status, 401);
   const relogin = (await login('student6')).refreshToken;
   assert.equal((await refresh({ refreshToken: laptop1 })).status, 401);
@@ -180,14 +187,24 @@ test('POST /auth/refresh: API는 familyId가 같은 행이 모두 폐기됐거�
   assert.equal((await refresh({ refreshToken: relogin })).status, 200);
 });
 
-test('POST /auth/refresh: API는 같은 refresh token이 포함된 요청 두 개를 동시에 받으면 한 요청에만 200으로 응답하고, 200 응답으로 발급한 refresh token의 행도 폐기함', async () => {
+test('유예 시간: API는 같은 refresh token이 포함된 요청 두 개를 동시에 받으면 한 요청에만 200으로 응답하고, 200 응답으로 발급한 refresh token의 행은 폐기하지 않음', async () => {
   for (let round = 0; round < 5; round++) {
     const { refreshToken } = await login('student2');
     const results = await Promise.all([refresh({ refreshToken }), refresh({ refreshToken })]);
     assert.deepEqual(results.map((res) => res.status).sort(), [200, 401], `${round}번째`);
     const issued = (await results.find((res) => res.status === 200).json()).refreshToken;
-    assert.equal((await rowOf(issued)).revoked, true, `${round}번째`);
+    assert.equal((await rowOf(issued)).revoked, false, `${round}번째`);
   }
+});
+
+test('유예 시간: API는 교체한 지 30초가 지나지 않은 refresh token이 포함된 요청에 401로만 응답하고 아무 행도 폐기하지 않으며, 30초가 지난 뒤에는 userId가 같은 행을 모두 폐기함', async () => {
+  const first = (await login('student2')).refreshToken;
+  const second = (await (await refresh({ refreshToken: first })).json()).refreshToken;
+  assert.equal((await refresh({ refreshToken: first })).status, 401);
+  assert.equal((await rowOf(second)).revoked, false);
+  await passGrace(first);
+  assert.equal((await refresh({ refreshToken: first })).status, 401);
+  assert.equal((await rowOf(second)).revoked, true);
 });
 
 test('POST /auth/refresh: API는 refreshTokenExpiresIn에 교체 전 행의 expiresAt까지 남은 초를 포함함', async () => {
@@ -216,6 +233,7 @@ test('POST /auth/refresh: API는 이미 폐기된 refresh token이 포함된 요
          select gen_random_uuid(), "userId", "familyId", $2, "expiresAt" from refresh_tokens where "tokenHash" = $1`,
       [sha256(second), sha256(third)],
     );
+    await passGrace(first);
     const reused = refresh({ refreshToken: first });
     await new Promise((resolve) => setTimeout(resolve, 300));
     await tx.query('commit');

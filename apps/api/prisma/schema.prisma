@@ -75,6 +75,8 @@ model RefreshToken {
   csrfTokenHash String?
   expiresAt DateTime
   revokedAt DateTime?
+  // 교체로 폐기한 시각이다(DB의 now()). 로그아웃과 재사용 탐지로 폐기한 행에는 값이 없다(NULL). 유예 시간을 비교할 때 쓴다.
+  rotatedAt DateTime?
   createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id])
