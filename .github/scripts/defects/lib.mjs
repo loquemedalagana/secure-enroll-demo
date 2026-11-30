@@ -8,6 +8,20 @@
 //   --expect를 지정하면, 재현 스크립트는 판정이 기대와 다른 경우 종료 코드 1로 끝난다.
 
 export const BASE = process.env.API_BASE ?? 'http://127.0.0.1:4000';
+// Next.js 서버의 주소. Next.js 서버의 결함(결함 4)을 재현하는 스크립트가 쓴다.
+export const WEB_BASE = process.env.WEB_BASE ?? 'http://127.0.0.1:3000';
+
+// 더미 계정으로 Next.js 서버의 POST /api/login에 로그인하고 응답을 반환한다. 비밀번호는 시드의 규칙("<username>-pass")대로 만든다.
+// 로그인 응답의 Set-Cookie 헤더에 Next.js 서버가 설정한 쿠키가 있다.
+export async function webLogin(username) {
+  const res = await fetch(`${WEB_BASE}/api/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password: `${username}-pass` }),
+  });
+  if (res.status !== 200) throw new Error(`로그인 실패: ${username} (${res.status})`);
+  return res;
+}
 
 // 더미 계정으로 로그인해 Authorization 헤더에 넣을 값(Bearer <토큰>)을 반환한다. 비밀번호는 시드의 규칙("<username>-pass")대로 만든다.
 export async function bearerFor(username) {
