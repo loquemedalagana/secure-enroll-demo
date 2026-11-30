@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requestApi, type Course, type Enrollment } from '@/lib/api';
 import { getSession } from '@/lib/auth';
+import LogoutButton from '../logout-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,7 @@ export default async function AdminPage() {
   return (
     <main>
       <h1>관리자 — 전체 신청 목록</h1>
+      <LogoutButton />
       <table>
         <thead>
           <tr><th>신청</th><th>사용자</th><th>강의</th><th>연락처</th></tr>

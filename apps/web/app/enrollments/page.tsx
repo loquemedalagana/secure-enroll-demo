@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requestApi, type Course, type Enrollment } from '@/lib/api';
 import { getSession } from '@/lib/auth';
+import LogoutButton from '../logout-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ export default async function MyEnrollments() {
   return (
     <main>
       <h1>내 신청 내역</h1>
+      <LogoutButton />
       <ul>
         {mine.map((e) => (
           <li key={e.id}>
