@@ -75,12 +75,12 @@ if (cancelledFirst !== cancelledSecond) {
 finish(
   '결함 5: 신청 취소를 GET 요청으로 받음',
   [
-    { request: `POST /enrollments (student3, student4, 강의 ${course}, API)`, result: `상태 ${created.join(', ')}` },
-    { request: `GET /courses/${course}/enrollments (instructor1, API)`, result: `상태 ${roster.status} · 두 학생의 신청 id를 읽음` },
-    { request: 'DELETE /enrollments/<student3의 신청 id> (instructor1, API)', result: `상태 ${byInstructor.status}` },
-    { request: 'GET /api/enrollments/<student3의 신청 id>/cancel (student3의 session 쿠키와 refresh 쿠키)', result: `상태 ${getFirst}` },
-    { request: 'GET /api/enrollments/<student4의 신청 id>/cancel (student4의 refresh 쿠키만)', result: `상태 ${getSecond}` },
-    { request: 'GET /enrollments/<신청 id> (student3, student4, API)', result: `상태 ${afterFirst}, ${afterSecond}` },
+    { request: `POST /enrollments (student3, student4, 강의 ${course}, API)`, result: `상태 코드 ${created.join(', ')}` },
+    { request: `GET /courses/${course}/enrollments (instructor1, API)`, result: `상태 코드 ${roster.status} · 두 학생의 신청 id를 읽음` },
+    { request: 'DELETE /enrollments/<student3의 신청 id> (instructor1, API)', result: `상태 코드 ${byInstructor.status}` },
+    { request: 'GET /api/enrollments/<student3의 신청 id>/cancel (student3의 session 쿠키와 refresh 쿠키)', result: `상태 코드 ${getFirst}` },
+    { request: 'GET /api/enrollments/<student4의 신청 id>/cancel (student4의 refresh 쿠키만)', result: `상태 코드 ${getSecond}` },
+    { request: 'GET /enrollments/<신청 id> (student3, student4, API)', result: `상태 코드 ${afterFirst}, ${afterSecond}` },
   ],
   // 학생이 보내지 않은 GET 요청으로 신청이 취소되면 취약이다. 브라우저는 다른 사이트의 링크로 이동할 때도 SameSite=Lax 쿠키를 포함한다.
   cancelledFirst,

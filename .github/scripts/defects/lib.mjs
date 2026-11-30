@@ -57,7 +57,7 @@ export async function summarize(res) {
 }
 
 export function describe({ status, rows, fields }) {
-  const parts = [`상태 ${status}`];
+  const parts = [`상태 코드 ${status}`];
   if (rows !== null) parts.push(`${rows}건`);
   if (fields.length > 0) parts.push(`필드: ${fields.join(', ')}`);
   return parts.join(' · ');

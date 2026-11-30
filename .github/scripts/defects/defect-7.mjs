@@ -42,11 +42,11 @@ if (created.status !== 201 || page.status !== 200 || (!hasOnerror && !hasBold)) 
 finish(
   '결함 7: 수강생 명단 화면이 신청 메모를 sanitize하지 않고 출력함 (저장형 XSS)',
   [
-    { request: `POST /enrollments (student3, 강의 ${course}, 신청 메모 ${memo.length}자, API)`, result: `상태 ${created.status}` },
+    { request: `POST /enrollments (student3, 강의 ${course}, 신청 메모 ${memo.length}자, API)`, result: `상태 코드 ${created.status}` },
     { request: 'POST /api/login (instructor2, Next.js 서버)', result: 'session 쿠키를 받음' },
     {
       request: `GET /courses/${course}/enrollments (instructor2의 session 쿠키, Next.js 서버)`,
-      result: `상태 ${page.status} · <b>질문</b> ${hasBold ? '있음' : '없음'} · onerror 속성이 있는 <img> ${hasOnerror ? '있음' : '없음'}`,
+      result: `상태 코드 ${page.status} · <b>질문</b> ${hasBold ? '있음' : '없음'} · onerror 속성이 있는 <img> ${hasOnerror ? '있음' : '없음'}`,
     },
     { request: 'DELETE /enrollments/<신청 id> (student3, API)', result: '정리' },
   ],

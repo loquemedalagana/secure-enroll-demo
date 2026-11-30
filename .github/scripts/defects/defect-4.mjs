@@ -25,8 +25,8 @@ const me = await fetch(`${BASE}/auth/me`, { headers: { authorization: `Bearer ${
 finish(
   '결함 4: 로그인 응답의 Set-Cookie 헤더',
   [
-    { request: `POST /api/login (${username})`, result: `상태 ${login.status} · Set-Cookie의 속성: ${names.join(', ')}` },
-    { request: 'GET /auth/me (session 쿠키의 값을 Authorization 헤더에 넣어 API에 요청)', result: `상태 ${me.status}` },
+    { request: `POST /api/login (${username})`, result: `상태 코드 ${login.status} · Set-Cookie의 속성: ${names.join(', ')}` },
+    { request: 'GET /auth/me (session 쿠키의 값을 Authorization 헤더에 넣어 API에 요청)', result: `상태 코드 ${me.status}` },
   ],
   // Set-Cookie 헤더에 HttpOnly 속성이 없으면 페이지의 스크립트가 document.cookie를 통해 토큰을 읽을 수 있으므로 취약이다.
   !hasHttpOnly,
