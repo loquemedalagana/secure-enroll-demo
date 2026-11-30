@@ -95,7 +95,7 @@ test('POST /auth/verify-csrf: API는 이미 로그아웃한 사용자의 CSRF to
   assert.equal((await verify(csrfToken, token)).status, 403);
 });
 
-test('POST /auth/verify-csrf: API는 Authorization 헤더가 없는 요청에 401로, csrfToken이 43자가 아닌 요청에 400으로 응답함', async () => {
+test('POST /auth/verify-csrf: API는 Authorization 헤더가 포함되지 않은 요청에 401로, csrfToken이 43자가 아닌 요청에 400으로 응답함', async () => {
   const { token, csrfToken } = await login('student5');
   assert.equal((await verify(csrfToken)).status, 401);
   assert.equal((await verify('short', token)).status, 400);
