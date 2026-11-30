@@ -46,13 +46,13 @@ async function rowOf(refreshToken) {
   return rows[0] ? { ...rows[0], expiresAtMs: Number(rows[0].expiresAtMs) } : undefined;
 }
 
-test('로그인: API는 로그인 응답에 base64url 43자의 refresh token과 refreshTokenExpiresIn 604800을 포함함', async () => {
+test('인증(로그인): API는 로그인 응답에 base64url 43자의 refresh token과 refreshTokenExpiresIn 604800을 포함함', async () => {
   const body = await login('student3');
   assert.ok(typeof body.refreshToken === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.refreshToken), 'refreshToken이 base64url 43자가 아닙니다');
   assert.equal(body.refreshTokenExpiresIn, REFRESH_TOKEN_TTL_SECONDS);
 });
 
-test('로그인: API는 refresh_tokens 테이블에 refresh token의 SHA-256 해시를 저장하고, refresh token의 값은 어느 행에도 저장하지 않음', async () => {
+test('기밀성(refresh token 저장): API는 refresh_tokens 테이블에 refresh token의 SHA-256 해시만 저장하고, refresh token의 값은 저장하지 않음', async () => {
   const startedMs = Date.now();
   const { refreshToken } = await login('student3');
   const endedMs = Date.now();
@@ -69,7 +69,7 @@ test('로그인: API는 refresh_tokens 테이블에 refresh token의 SHA-256 해
   assert.equal(rows[0].n, 0, 'refresh token의 값이 저장된 행이 있습니다');
 });
 
-test('로그인: API는 같은 사용자가 보낸 로그인 요청 두 개를 받으면 refresh_tokens 테이블에 familyId가 서로 다른 행 두 개를 저장함', async () => {
+test('인증(로그인): API는 같은 사용자가 두 번 로그인하면 refresh token 두 개에 서로 다른 familyId를 저장함', async () => {
   const first = await rowOf((await login('student3')).refreshToken);
   const second = await rowOf((await login('student3')).refreshToken);
   assert.ok(first && second, 'refresh token의 SHA-256 해시가 저장된 행이 없습니다');
@@ -94,7 +94,7 @@ async function passGrace(refreshToken) {
   await db.query(`update refresh_tokens set "rotatedAt" = "rotatedAt" - interval '31 seconds' where "tokenHash" = $1`, [sha256(refreshToken)]);
 }
 
-test('POST /auth/refresh: API는 Authorization 헤더 없이 유효한 refresh token만 포함된 요청에 200으로 응답하고, 새 access token과 새 refresh token을 발급함', async () => {
+test('세션 관리(refresh token 교체): API는 Authorization 헤더 없이 유효한 refresh token만 보낸 요청에 200으로 응답하고, 새 access token과 새 refresh token을 발급함', async () => {
   const { refreshToken } = await login('student4');
   const res = await refresh({ refreshToken });
   assert.equal(res.status, 200);
@@ -108,7 +108,7 @@ test('POST /auth/refresh: API는 Authorization 헤더 없이 유효한 refresh t
   assert.ok(body.refreshTokenExpiresIn <= REFRESH_TOKEN_TTL_SECONDS && body.refreshTokenExpiresIn > REFRESH_TOKEN_TTL_SECONDS - 60);
 });
 
-test('POST /auth/refresh: API는 요청에 포함된 refresh token의 행을 폐기하고, 교체 전 행과 userId, familyId, expiresAt이 같은 새 행을 저장함', async () => {
+test('세션 관리(refresh token 교체): API는 요청으로 받은 refresh token을 폐기하고, 새 refresh token에 이전 refresh token과 같은 userId, familyId, expiresAt을 저장함', async () => {
   const { refreshToken } = await login('student4');
   const before = await rowOf(refreshToken);
   const res = await refresh({ refreshToken });
@@ -124,7 +124,7 @@ test('POST /auth/refresh: API는 요청에 포함된 refresh token의 행을 폐
   assert.equal(row.expiresAtMs, before.expiresAtMs);
 });
 
-test('POST /auth/refresh: API는 request body가 없거나, refreshToken이 문자열이 아니거나 43자가 아니거나, 선언하지 않은 필드가 있는 요청에 400으로 응답함', async () => {
+test('입력값 검증: API는 POST /auth/refresh의 request body가 없거나, refreshToken이 문자열이 아니거나 43자가 아니거나, 선언하지 않은 필드가 있으면 400으로 응답함', async () => {
   const noBody = await fetch(`${server.base}/auth/refresh`, { method: 'POST' });
   assert.equal(noBody.status, 400);
   for (const body of [{}, { refreshToken: 1 }, { refreshToken: ['x'] }, { refreshToken: '' }, { refreshToken: 'A'.repeat(42) }, { refreshToken: 'A'.repeat(44) }, { refreshToken: UNKNOWN, role: 'admin' }]) {
@@ -134,7 +134,7 @@ test('POST /auth/refresh: API는 request body가 없거나, refreshToken이 문�
   }
 });
 
-test('POST /auth/refresh: API는 존재하지 않는 refresh token과 만료된 refresh token이 포함된 요청에 같은 401로 응답함', async () => {
+test('인증: API는 발급한 적이 없는 refresh token과 만료된 refresh token을 받으면 똑같이 401로 응답함', async () => {
   const unknown = await refresh({ refreshToken: UNKNOWN });
   assert.equal(unknown.status, 401);
   assert.deepEqual(await unknown.json(), { error: 'unauthorized' });
@@ -148,7 +148,7 @@ test('POST /auth/refresh: API는 존재하지 않는 refresh token과 만료된 
   assert.equal((await rowOf(refreshToken)).revoked, false);
 });
 
-test('POST /auth/refresh: API는 이미 폐기된 refresh token이 포함된 요청에 401로 응답하고, familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면 userId가 같은 행을 모두 폐기하며, userId가 다른 행은 폐기하지 않음', async () => {
+test('재사용 탐지: API는 이미 폐기된 refresh token을 받으면 401로 응답하고, 같은 familyId에 폐기되지 않고 만료되지 않은 refresh token이 있으면 해당 사용자의 refresh token을 모두 폐기하며, 다른 사용자의 refresh token은 폐기하지 않음', async () => {
   const other = (await login('student4')).refreshToken;
   // student5가 노트북과 휴대폰에서 로그인한다. familyId가 서로 다른 행 두 개가 저장된다.
   const laptop1 = (await login('student5')).refreshToken;
@@ -168,7 +168,7 @@ test('POST /auth/refresh: API는 이미 폐기된 refresh token이 포함된 요
   assert.equal((await rowOf(other)).revoked, false);
 });
 
-test('POST /auth/refresh: API는 familyId가 같은 행이 모두 폐기됐거나 만료된 refresh token이 포함된 요청에는 401로만 응답하고, 아무 행도 폐기하지 않음', async () => {
+test('재사용 탐지: API는 이미 폐기된 refresh token을 받아도, 같은 familyId의 refresh token이 모두 폐기됐거나 만료됐으면 401로만 응답하고 어떤 refresh token도 폐기하지 않음', async () => {
   // familyId가 같은 행이 모두 폐기된 경우: 테스트는 교체로 폐기된 laptop1을 POST /auth/refresh로 다시 보낸다. API가 student6의 행을 모두 폐기한 뒤에 student6이 다시 로그인한다.
   const laptop1 = (await login('student6')).refreshToken;
   await refresh({ refreshToken: laptop1 });
@@ -187,7 +187,7 @@ test('POST /auth/refresh: API는 familyId가 같은 행이 모두 폐기됐거�
   assert.equal((await refresh({ refreshToken: relogin })).status, 200);
 });
 
-test('유예 시간: API는 같은 refresh token이 포함된 요청 두 개를 동시에 받으면 한 요청에만 200으로 응답하고, 200 응답으로 발급한 refresh token의 행은 폐기하지 않음', async () => {
+test('재사용 탐지(유예 시간): API는 같은 refresh token을 보낸 요청 두 개를 동시에 받으면 한 요청에만 200으로 응답하고, 이 응답으로 발급한 refresh token은 폐기하지 않음', async () => {
   for (let round = 0; round < 5; round++) {
     const { refreshToken } = await login('student2');
     const results = await Promise.all([refresh({ refreshToken }), refresh({ refreshToken })]);
@@ -197,7 +197,7 @@ test('유예 시간: API는 같은 refresh token이 포함된 요청 두 개를 
   }
 });
 
-test('유예 시간: API는 교체한 지 30초가 지나지 않은 refresh token이 포함된 요청에 401로만 응답하고 아무 행도 폐기하지 않으며, 30초가 지난 뒤에는 userId가 같은 행을 모두 폐기함', async () => {
+test('재사용 탐지(유예 시간): API는 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면 401로만 응답하고 어떤 refresh token도 폐기하지 않으며, 30초가 지난 뒤에 받으면 해당 사용자의 refresh token을 모두 폐기함', async () => {
   const first = (await login('student2')).refreshToken;
   const second = (await (await refresh({ refreshToken: first })).json()).refreshToken;
   assert.equal((await refresh({ refreshToken: first })).status, 401);
@@ -207,7 +207,7 @@ test('유예 시간: API는 교체한 지 30초가 지나지 않은 refresh toke
   assert.equal((await rowOf(second)).revoked, true);
 });
 
-test('POST /auth/refresh: API는 refreshTokenExpiresIn에 교체 전 행의 expiresAt까지 남은 초를 포함함', async () => {
+test('세션 관리(refresh token 교체): API는 교체 응답의 refreshTokenExpiresIn에 이전 refresh token이 만료될 때까지 남은 초를 포함함', async () => {
   const { refreshToken } = await login('student4');
   // 교체 전 행의 expiresAt을 600초 뒤로 바꾼다.
   await db.query(`update refresh_tokens set "expiresAt" = "expiresAt" - interval '604200 seconds' where "tokenHash" = $1`, [sha256(refreshToken)]);
@@ -217,7 +217,7 @@ test('POST /auth/refresh: API는 refreshTokenExpiresIn에 교체 전 행의 expi
   assert.ok(refreshTokenExpiresIn <= 600 && refreshTokenExpiresIn > 540, `refreshTokenExpiresIn: ${refreshTokenExpiresIn}`);
 });
 
-test('POST /auth/refresh: API는 이미 폐기된 refresh token이 포함된 요청을 처리하는 동안 같은 사용자의 교체 트랜잭션이 커밋한 새 행도 폐기함', async () => {
+test('재사용 탐지: API는 이미 폐기된 refresh token을 받은 요청을 처리하는 동안 같은 사용자의 교체 트랜잭션이 커밋되면, 그 트랜잭션에서 발급된 refresh token도 폐기함', async () => {
   const first = (await login('instructor1')).refreshToken;
   const second = (await (await refresh({ refreshToken: first })).json()).refreshToken;
   const third = randomBytes(32).toString('base64url');
@@ -244,7 +244,7 @@ test('POST /auth/refresh: API는 이미 폐기된 refresh token이 포함된 요
   assert.equal((await rowOf(third)).revoked, true);
 });
 
-test('서버 로그에 refresh token 값이 없음 (로그인 응답, POST /auth/refresh의 request body와 response body)', async () => {
+test('기밀성(서버 로그): 서버 로그에 refresh token 값이 없음 (로그인 응답, POST /auth/refresh의 request body와 response body)', async () => {
   const issued = (await login('admin1')).refreshToken;
   const rotated = (await (await refresh({ refreshToken: issued })).json()).refreshToken;
   const unknown = 'B'.repeat(43);
@@ -266,7 +266,7 @@ function logout(body) {
   });
 }
 
-test('POST /auth/logout: API는 Authorization 헤더 없이 refresh token만 포함된 요청에 204로 응답하고, 요청에 포함된 refresh token의 행을 폐기함', async () => {
+test('세션 관리(로그아웃): API는 Authorization 헤더 없이 refresh token만 보낸 로그아웃 요청에 204로 응답하고, 요청으로 받은 refresh token을 폐기함', async () => {
   const { refreshToken } = await login('student4');
   const res = await logout({ refreshToken });
   assert.equal(res.status, 204);
@@ -275,14 +275,14 @@ test('POST /auth/logout: API는 Authorization 헤더 없이 refresh token만 포
   assert.equal((await refresh({ refreshToken })).status, 401);
 });
 
-test('POST /auth/logout: API는 존재하지 않는 refresh token과 이미 폐기된 refresh token이 포함된 요청에도 204로 응답함', async () => {
+test('세션 관리(로그아웃): API는 발급한 적이 없는 refresh token이나 이미 폐기된 refresh token을 받아도 로그아웃 요청에 204로 응답함', async () => {
   assert.equal((await logout({ refreshToken: UNKNOWN })).status, 204);
   const { refreshToken } = await login('student4');
   assert.equal((await logout({ refreshToken })).status, 204);
   assert.equal((await logout({ refreshToken })).status, 204);
 });
 
-test('POST /auth/logout: API는 request body가 없거나, refreshToken이 문자열이 아니거나 43자가 아니거나, 선언하지 않은 필드가 있는 요청에 400으로 응답함', async () => {
+test('입력값 검증: API는 POST /auth/logout의 request body가 없거나, refreshToken이 문자열이 아니거나 43자가 아니거나, 선언하지 않은 필드가 있으면 400으로 응답함', async () => {
   const noBody = await fetch(`${server.base}/auth/logout`, { method: 'POST' });
   assert.equal(noBody.status, 400);
   for (const body of [{}, { refreshToken: 1 }, { refreshToken: ['x'] }, { refreshToken: '' }, { refreshToken: 'A'.repeat(42) }, { refreshToken: 'A'.repeat(44) }, { refreshToken: UNKNOWN, role: 'admin' }]) {
@@ -292,7 +292,7 @@ test('POST /auth/logout: API는 request body가 없거나, refreshToken이 문�
   }
 });
 
-test('POST /auth/refresh: API는 POST /auth/logout으로 폐기된 refresh token이 포함된 요청에 401로만 응답하고, familyId가 다른 행은 폐기하지 않음', async () => {
+test('재사용 탐지: API는 로그아웃으로 폐기된 refresh token을 받으면 401로만 응답하고, 다른 familyId의 refresh token은 폐기하지 않음', async () => {
   // student6이 노트북과 휴대폰에서 로그인한 뒤, 노트북의 refresh token으로 POST /auth/logout을 보낸다.
   const laptop = (await login('student6')).refreshToken;
   const phone = (await login('student6')).refreshToken;
@@ -302,7 +302,7 @@ test('POST /auth/refresh: API는 POST /auth/logout으로 폐기된 refresh token
   assert.equal((await refresh({ refreshToken: phone })).status, 200);
 });
 
-test('POST /auth/logout: API는 이미 교체되어 폐기된 refresh token이 포함된 요청에도 familyId가 같은 행을 모두 폐기함', async () => {
+test('세션 관리(로그아웃): API는 이미 교체되어 폐기된 refresh token을 받아도 같은 familyId의 refresh token을 모두 폐기함', async () => {
   // 공격자가 student4의 refresh token 1을 먼저 교체해 refresh token 2를 받은 뒤, student4가 refresh token 1로 로그아웃한다.
   const first = (await login('student4')).refreshToken;
   const res = await refresh({ refreshToken: first });
@@ -313,7 +313,7 @@ test('POST /auth/logout: API는 이미 교체되어 폐기된 refresh token이 �
   assert.equal((await refresh({ refreshToken: second })).status, 401);
 });
 
-test('서버 로그에 refresh token 값이 없음 (POST /auth/logout의 request body)', async () => {
+test('기밀성(서버 로그): 서버 로그에 refresh token 값이 없음 (POST /auth/logout의 request body)', async () => {
   const { refreshToken } = await login('admin1');
   assert.equal((await logout({ refreshToken })).status, 204);
   assert.ok(!server.output().includes(refreshToken), 'POST /auth/logout에 보낸 refresh token이 서버 로그에 있습니다');
