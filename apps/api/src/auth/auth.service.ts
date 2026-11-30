@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { requireSecret } from '../config.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -112,6 +112,16 @@ export class AuthService {
       where: { tokenHash: hashRefreshToken(refreshToken), revokedAt: null },
       data: { revokedAt: new Date() },
     });
+  }
+
+  // POST /auth/verify-csrf: userId가 같고, 폐기되지 않았고, 만료되지 않았으며, csrfTokenHash가 요청의 CSRF token의 해시와 같은 행이 없으면 403을 throw한다.
+  // 행은 SHA-256 해시로 조회한다. 공격자가 응답 시간으로 csrfTokenHash를 알아내도, 해시에서 CSRF token을 계산할 수 없다.
+  async verifyCsrf(userId: string, csrfToken: string): Promise<void> {
+    const row = await this.prisma.refreshToken.findFirst({
+      where: { userId, csrfTokenHash: hashCsrfToken(csrfToken), revokedAt: null, expiresAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (!row) throw new ForbiddenException();
   }
 
   // familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면, userId가 같은 행을 모두 폐기한다.

@@ -61,3 +61,48 @@ test('서버 로그에 CSRF token 값이 없음 (로그인 응답)', async () =>
   const { csrfToken } = await login('admin1');
   assert.ok(!server.output().includes(csrfToken), '로그인 응답의 CSRF token이 서버 로그에 있습니다');
 });
+
+// ---- POST /auth/verify-csrf ----
+
+function verify(csrfToken, token) {
+  return fetch(`${server.base}/auth/verify-csrf`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ csrfToken }),
+  });
+}
+
+test('POST /auth/verify-csrf: API는 요청한 사람이 로그인할 때 받은 CSRF token이 포함된 요청에 204로 응답함', async () => {
+  const { token, csrfToken } = await login('student5');
+  assert.equal((await verify(csrfToken, token)).status, 204);
+});
+
+test('POST /auth/verify-csrf: API는 다른 사용자의 CSRF token과 존재하지 않는 CSRF token이 포함된 요청에 403으로 응답함', async () => {
+  const mine = await login('student5');
+  const other = await login('student6');
+  assert.equal((await verify(other.csrfToken, mine.token)).status, 403);
+  assert.equal((await verify('C'.repeat(43), mine.token)).status, 403);
+});
+
+test('POST /auth/verify-csrf: API는 POST /auth/logout으로 폐기된 refresh token의 행에 저장된 CSRF token이 포함된 요청에 403으로 응답함', async () => {
+  const { token, csrfToken, refreshToken } = await login('student5');
+  const out = await fetch(`${server.base}/auth/logout`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
+  assert.equal(out.status, 204);
+  assert.equal((await verify(csrfToken, token)).status, 403);
+});
+
+test('POST /auth/verify-csrf: API는 Authorization 헤더가 없는 요청에 401로, csrfToken이 43자가 아닌 요청에 400으로 응답함', async () => {
+  const { token, csrfToken } = await login('student5');
+  assert.equal((await verify(csrfToken)).status, 401);
+  assert.equal((await verify('short', token)).status, 400);
+});
+
+test('서버 로그에 CSRF token 값이 없음 (POST /auth/verify-csrf의 request body)', async () => {
+  const { token, csrfToken } = await login('student6');
+  assert.equal((await verify(csrfToken, token)).status, 204);
+  assert.ok(!server.output().includes(csrfToken), 'POST /auth/verify-csrf의 CSRF token이 서버 로그에 있습니다');
+});
