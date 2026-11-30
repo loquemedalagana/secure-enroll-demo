@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requestApi } from '@/lib/api';
 import { rejectByContentType, rejectByOrigin } from '@/lib/csrf';
-import { readTokens, setTokenCookies, type Tokens } from '@/lib/session';
+import { readTokens, setCsrfCookie, setTokenCookies, type Tokens } from '@/lib/session';
 
 export async function POST(req: Request) {
   // 로그인 CSRF 방어: 다른 사이트의 폼은 application/json request body를 보낼 수 없다(보내려면 CORS 사전 요청이 필요).
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   }
 
   // Next.js 서버는 아이디와 비밀번호를 직접 확인하지 않고 API에 POST /auth/login으로 보낸다.
-  const login = await requestApi<Tokens>('/auth/login', {
+  const login = await requestApi<Tokens & { csrfToken?: unknown }>('/auth/login', {
     method: 'POST',
     body: { username: body.username, password: body.password },
   });
@@ -23,7 +23,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'invalid credentials' }, { status: 401 });
   }
   const tokens = login.status === 200 ? readTokens(login.body) : null;
-  if (!tokens) {
+  const csrfToken = login.body?.csrfToken;
+  if (!tokens || typeof csrfToken !== 'string') {
     return NextResponse.json({ error: 'bad gateway' }, { status: 502 });
   }
 
@@ -37,5 +38,7 @@ export async function POST(req: Request) {
   // Next.js 서버는 API가 발급한 access token이 포함된 쿠키(session)와 refresh token이 포함된 쿠키(refresh)를 설정한다.
   const res = NextResponse.json({ ok: true, role });
   setTokenCookies(res, tokens);
+  // API가 로그인 응답에 포함한 CSRF token은 csrf 쿠키에 둔다.
+  setCsrfCookie(res, csrfToken, tokens.refreshTokenExpiresIn);
   return res;
 }

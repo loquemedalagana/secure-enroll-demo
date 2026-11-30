@@ -18,7 +18,8 @@ before(async () => {
 
 after(() => servers?.stop());
 
-// student5로 Next.js 서버에 로그인하고 강의 c4를 신청한다. Cookie 헤더에 넣을 값과 신청 id를 반환한다.
+// student5로 Next.js 서버에 로그인하고 강의 c4를 신청한다. Cookie 헤더에 넣을 값, csrf 쿠키의 CSRF token, 신청 id를 반환한다.
+// 페이지의 스크립트처럼 CSRF token을 X-CSRF-Token 헤더에 넣어 신청한다.
 async function enrollStudent5() {
   const login = await fetch(`${BASE}/api/login`, {
     method: 'POST',
@@ -26,14 +27,16 @@ async function enrollStudent5() {
     body: JSON.stringify({ username: 'student5', password: 'student5-pass' }),
   });
   assert.equal(login.status, 200);
-  const cookie = login.headers.getSetCookie().map((header) => header.split(';')[0]).join('; ');
+  const pairs = login.headers.getSetCookie().map((header) => header.split(';')[0]);
+  const cookie = pairs.join('; ');
+  const csrf = pairs.find((pair) => pair.startsWith('csrf='))?.slice('csrf='.length) ?? '';
   const created = await fetch(`${BASE}/api/enrollments`, {
     method: 'POST',
-    headers: { cookie, 'content-type': 'application/json' },
+    headers: { cookie, 'content-type': 'application/json', 'x-csrf-token': csrf },
     body: JSON.stringify({ courseId: 'c4', phone: '010-0000-0005' }),
   });
   assert.equal(created.status, 201);
-  return { cookie, id: (await created.json()).id };
+  return { cookie, csrf, id: (await created.json()).id };
 }
 
 // 테스트가 남긴 신청을 student5가 API에서 취소한다. 이미 취소된 신청이면 API는 404로 응답한다.
@@ -63,9 +66,9 @@ test('신청 취소 CSRF 방어: Next.js 서버는 GET /api/enrollments/:id/canc
 });
 
 test('신청 취소: Next.js 서버는 본인의 DELETE /api/enrollments/:id 요청에 204로 응답하고 신청을 취소함', async () => {
-  const { cookie, id } = await enrollStudent5();
+  const { cookie, csrf, id } = await enrollStudent5();
   try {
-    const res = await fetch(`${BASE}/api/enrollments/${id}`, { method: 'DELETE', headers: { cookie, origin: BASE } });
+    const res = await fetch(`${BASE}/api/enrollments/${id}`, { method: 'DELETE', headers: { cookie, origin: BASE, 'x-csrf-token': csrf } });
     assert.equal(res.status, 204);
     assert.equal((await lookup(id, cookie)).status, 404);
   } finally {
@@ -74,15 +77,63 @@ test('신청 취소: Next.js 서버는 본인의 DELETE /api/enrollments/:id 요
 });
 
 test('신청 취소 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음', async () => {
-  const { cookie, id } = await enrollStudent5();
+  const { cookie, csrf, id } = await enrollStudent5();
   try {
     const res = await fetch(`${BASE}/api/enrollments/${id}`, {
       method: 'DELETE',
-      headers: { cookie, origin: 'https://evil.example' },
+      headers: { cookie, origin: 'https://evil.example', 'x-csrf-token': csrf },
     });
     assert.equal(res.status, 403);
     assert.equal((await lookup(id, cookie)).status, 200);
   } finally {
     await cleanUp(id);
   }
+});
+
+test('신청 취소 CSRF 방어: Next.js 서버는 X-CSRF-Token 헤더가 없거나 그 값이 로그인할 때 받은 CSRF token과 다른 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음', async () => {
+  const { cookie, id } = await enrollStudent5();
+  try {
+    const missing = await fetch(`${BASE}/api/enrollments/${id}`, { method: 'DELETE', headers: { cookie } });
+    assert.equal(missing.status, 403);
+    const wrong = await fetch(`${BASE}/api/enrollments/${id}`, { method: 'DELETE', headers: { cookie, 'x-csrf-token': 'C'.repeat(43) } });
+    assert.equal(wrong.status, 403);
+    assert.equal((await lookup(id, cookie)).status, 200);
+  } finally {
+    await cleanUp(id);
+  }
+});
+
+test('신청 CSRF 방어: Next.js 서버는 X-CSRF-Token 헤더가 없는 신청 요청에 403으로 응답함', async () => {
+  const { cookie, id } = await enrollStudent5();
+  try {
+    const res = await fetch(`${BASE}/api/enrollments`, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ courseId: 'c2', phone: '010-0000-0005' }),
+    });
+    assert.equal(res.status, 403);
+  } finally {
+    await cleanUp(id);
+  }
+});
+
+test('쿠키 보안 속성: Next.js 서버는 로그인 응답의 csrf 쿠키에 HttpOnly, SameSite=Lax, Path=/ 속성을 포함하고, 로그아웃 응답에서 csrf 쿠키를 지움', async () => {
+  const login = await fetch(`${BASE}/api/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'student6', password: 'student6-pass' }),
+  });
+  assert.equal(login.status, 200);
+  const header = login.headers.getSetCookie().find((value) => value.startsWith('csrf='));
+  assert.ok(header, '로그인 응답에 csrf 쿠키가 없음');
+  const names = header.split(';').slice(1).map((part) => part.trim().toLowerCase());
+  assert.ok(names.includes('httponly'), 'HttpOnly 속성이 없음');
+  assert.ok(names.includes('samesite=lax'), 'SameSite=Lax 속성이 없음');
+  assert.ok(names.includes('path=/'), 'Path=/ 속성이 없음');
+
+  const cookie = login.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  const out = await fetch(`${BASE}/api/logout`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(out.status, 204);
+  const cleared = out.headers.getSetCookie().find((value) => value.startsWith('csrf='));
+  assert.ok(cleared && /max-age=0/i.test(cleared), '로그아웃 응답이 csrf 쿠키를 지우지 않음');
 });

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { requestApi } from '@/lib/api';
 import { rejectByContentType, rejectByOrigin } from '@/lib/csrf';
-import { REFRESH_COOKIE, SESSION_COOKIE } from '@/lib/session';
+import { CSRF_COOKIE, REFRESH_COOKIE, SESSION_COOKIE } from '@/lib/session';
 
 // 로그아웃. 다른 사이트에서 시작된 요청이 사용자를 로그아웃시키지 못하도록 로그인 경로와 같은 CSRF 방어를 같은 순서(415, 403)로 확인한다.
 // 이 경로는 미들웨어의 matcher에 없다. session 쿠키가 없어도 refresh 쿠키를 지울 수 있어야 하기 때문이다.
@@ -11,12 +11,13 @@ export async function POST(req: Request) {
   if (rejected) return rejected;
 
   // Next.js 서버는 refresh 쿠키의 refresh token을 API의 POST /auth/logout에 보내 폐기한다.
-  // API에 연결하지 못해도 두 쿠키는 지운다. 그 경우 refresh token은 만료될 때까지 API에서 유효하다.
+  // API에 연결하지 못해도 세 쿠키는 지운다. 그 경우 refresh token은 만료될 때까지 API에서 유효하다.
   const refreshToken = cookies().get(REFRESH_COOKIE)?.value;
   if (refreshToken) await requestApi('/auth/logout', { method: 'POST', body: { refreshToken } });
 
   const res = new NextResponse(null, { status: 204 });
   res.cookies.set(SESSION_COOKIE, '', { path: '/', maxAge: 0 });
   res.cookies.set(REFRESH_COOKIE, '', { path: '/', maxAge: 0 });
+  res.cookies.set(CSRF_COOKIE, '', { path: '/', maxAge: 0 });
   return res;
 }

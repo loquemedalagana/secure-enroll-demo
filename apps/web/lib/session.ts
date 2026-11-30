@@ -6,6 +6,8 @@ export type Role = 'student' | 'instructor' | 'admin';
 
 export const SESSION_COOKIE = 'session';
 export const REFRESH_COOKIE = 'refresh';
+// csrf는 CSRF token이 포함된 쿠키의 이름이다. Next.js 서버는 화면을 만들 때 이 쿠키에서 CSRF token을 읽어 HTML에 넣는다.
+export const CSRF_COOKIE = 'csrf';
 
 // API의 POST /auth/login과 POST /auth/refresh가 200으로 응답할 때의 response body다.
 export type Tokens = { token: string; expiresIn: number; refreshToken: string; refreshTokenExpiresIn: number };
@@ -29,4 +31,10 @@ export function setTokenCookies(res: NextResponse, tokens: Tokens): void {
   const common = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.COOKIE_SECURE === 'true', path: '/' };
   res.cookies.set(SESSION_COOKIE, tokens.token, { ...common, maxAge: Math.max(1, tokens.expiresIn - SESSION_EARLY_SECONDS) });
   res.cookies.set(REFRESH_COOKIE, tokens.refreshToken, { ...common, maxAge: tokens.refreshTokenExpiresIn });
+}
+
+// csrf 쿠키는 로그인할 때만 설정한다. 속성은 refresh 쿠키와 같고, Max-Age는 로그인 응답의 refreshTokenExpiresIn이다.
+// 미들웨어가 refresh token을 교체할 때는 설정하지 않는다. CSRF token은 로그인 한 번에 한 개이고 refresh 쿠키와 같은 때에 만료된다.
+export function setCsrfCookie(res: NextResponse, csrfToken: string, maxAge: number): void {
+  res.cookies.set(CSRF_COOKIE, csrfToken, { httpOnly: true, sameSite: 'lax', secure: process.env.COOKIE_SECURE === 'true', path: '/', maxAge });
 }

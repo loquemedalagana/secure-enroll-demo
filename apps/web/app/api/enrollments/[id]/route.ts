@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requestApi, type Course, type Enrollment } from '@/lib/api';
 import { getSession } from '@/lib/auth';
-import { rejectByOrigin } from '@/lib/csrf';
+import { rejectByCsrfToken, rejectByOrigin } from '@/lib/csrf';
 
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   const session = await getSession();
@@ -31,6 +31,8 @@ export async function DELETE(req: Request, { params }: { params: { id: string } 
 
   const session = await getSession();
   if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  const invalid = await rejectByCsrfToken(req, session.token);
+  if (invalid) return invalid;
 
   // 취소할 수 있는지는 API가 판단한다.
   const cancelled = await requestApi(`/enrollments/${encodeURIComponent(params.id)}`, { method: 'DELETE', token: session.token });

@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import type { Course } from '@/lib/api';
 
-// 신청 폼. POST /api/enrollments에 application/json request body를 보낸다.
-export default function EnrollForm({ courses }: { courses: Course[] }) {
+// 신청 폼. POST /api/enrollments에 application/json request body를 보낸다. CSRF token은 X-CSRF-Token 헤더에 넣는다.
+export default function EnrollForm({ courses, csrfToken }: { courses: Course[]; csrfToken: string }) {
   const [message, setMessage] = useState('');
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -12,7 +12,7 @@ export default function EnrollForm({ courses }: { courses: Course[] }) {
     const form = new FormData(event.currentTarget);
     const res = await fetch('/api/enrollments', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken },
       body: JSON.stringify({ courseId: form.get('courseId'), phone: form.get('phone') }),
     });
     setMessage(res.status === 201 ? '신청했습니다' : `신청 실패 (${res.status})`);

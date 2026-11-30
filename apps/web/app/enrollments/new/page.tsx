@@ -1,6 +1,8 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { requestApi, type Course } from '@/lib/api';
 import { getSession } from '@/lib/auth';
+import { CSRF_COOKIE } from '@/lib/session';
 import EnrollForm from './enroll-form';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +16,7 @@ export default async function NewEnrollment() {
   return (
     <main>
       <h1>신청하기</h1>
-      <EnrollForm courses={courses.status === 200 ? (courses.body ?? []) : []} />
+      <EnrollForm courses={courses.status === 200 ? (courses.body ?? []) : []} csrfToken={cookies().get(CSRF_COOKIE)?.value ?? ''} />
     </main>
   );
 }
