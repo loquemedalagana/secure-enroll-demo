@@ -26,7 +26,7 @@ export function readTokens(body: unknown): Tokens | null {
 // session 쿠키를 먼저 설정하고 refresh 쿠키를 그 뒤에 설정한다. 응답의 첫 Set-Cookie 헤더는 session 쿠키다.
 // session 쿠키의 Max-Age는 expiresIn - 30이고, 1보다 작으면 1이다. refresh 쿠키의 Max-Age는 refresh token이 만료되기까지 남은 초다.
 export function setTokenCookies(res: NextResponse, tokens: Tokens): void {
-  const common = { httpOnly: true, sameSite: 'lax' as const, secure: process.env.COOKIE_SECURE === 'true', path: '/' };
+  const common = { httpOnly: true, sameSite: 'strict' as const, secure: process.env.COOKIE_SECURE === 'true', path: '/' };
   res.cookies.set(SESSION_COOKIE, tokens.token, { ...common, maxAge: Math.max(1, tokens.expiresIn - SESSION_EARLY_SECONDS) });
   res.cookies.set(REFRESH_COOKIE, tokens.refreshToken, { ...common, maxAge: tokens.refreshTokenExpiresIn });
 }
