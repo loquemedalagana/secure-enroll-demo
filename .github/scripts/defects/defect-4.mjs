@@ -5,14 +5,14 @@
 //   Next.js 서버의 주소는 WEB_BASE 환경 변수에서 읽고(기본 http://127.0.0.1:3000), API의 주소는 lib.mjs의 BASE다.
 //   Next.js 서버는 API_BASE_URL이 같은 API를 가리키도록 띄워야 한다. node .github/scripts/up.mjs가 API와 Next.js 서버를 함께 띄운다.
 // 토큰의 값은 출력하지 않는다. Set-Cookie 헤더는 속성의 이름만, GET /auth/me는 상태 코드만 출력한다.
-import { BASE, WEB_BASE, finish, webLogin } from './lib.mjs';
+import { BASE, WEB_BASE, finish, setCookieHeader, webLogin } from './lib.mjs';
 
 const username = 'student1';
 
-const login = await webLogin(username);
+const { res: login } = await webLogin(username);
 
 // Set-Cookie 헤더는 "session=<토큰>; Path=/; …" 모양이다. 첫 부분이 쿠키의 이름과 값이고, 나머지가 속성이다.
-const header = login.headers.getSetCookie().find((value) => value.startsWith('session='));
+const header = setCookieHeader(login, 'session');
 if (!header) throw new Error('로그인 응답에 session 쿠키가 없습니다.');
 const [pair, ...attributes] = header.split(';');
 const token = pair.slice('session='.length);
