@@ -46,5 +46,5 @@ function replaceTokenCookies(cookie: string, token: string, refreshToken: string
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/api/admin/:path*', '/enrollments/:path*', '/api/enrollments/:path*'],
+  matcher: ['/admin/:path*', '/api/admin/:path*', '/enrollments/:path*', '/api/enrollments/:path*', '/courses/:path*'],
 };
