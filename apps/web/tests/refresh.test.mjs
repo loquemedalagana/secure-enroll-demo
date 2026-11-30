@@ -1,0 +1,82 @@
+// 미들웨어의 refresh token 교체 테스트. API와 Next.js 서버를 띄우고 Next.js 서버에 HTTP 요청을 보낸다(앱 계층, L7).
+// 실행 전에 할 일은 helpers.mjs의 첫 주석에 있다.
+// 실패한 테스트의 출력에 access token과 refresh token이 포함되지 않도록, 테스트는 쿠키의 값을 assert의 메시지에 넣지 않는다.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServers } from './helpers.mjs';
+
+const PORT = 3197;
+const API_PORT = 4197;
+const BASE = `http://127.0.0.1:${PORT}`;
+let servers;
+
+before(async () => {
+  servers = await startServers({ apiPort: API_PORT, webPort: PORT });
+});
+
+after(() => servers?.stop());
+
+// Set-Cookie 헤더에서 이름이 name인 쿠키의 값과 Max-Age를 읽는다. 쿠키가 없으면 null을 반환한다.
+function readCookie(res, name) {
+  const header = res.headers.getSetCookie().find((value) => value.startsWith(`${name}=`));
+  if (!header) return null;
+  const [pair, ...attributes] = header.split(';');
+  const maxAge = attributes.map((part) => part.trim().split('=')).find(([key]) => key.toLowerCase() === 'max-age');
+  return { value: pair.slice(name.length + 1), maxAge: maxAge ? Number(maxAge[1]) : null };
+}
+
+async function loginStudent1() {
+  const res = await fetch(`${BASE}/api/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'student1', password: 'student1-pass' }),
+  });
+  assert.equal(res.status, 200);
+  return { session: readCookie(res, 'session').value, refresh: readCookie(res, 'refresh').value };
+}
+
+function get(path, cookie) {
+  return fetch(`${BASE}${path}`, { headers: { cookie }, redirect: 'manual' });
+}
+
+test('refresh token 교체: Next.js 서버는 session 쿠키 없이 refresh 쿠키만 포함된 요청에서 refresh token을 교체하고, 같은 요청에 200으로 응답함', async () => {
+  const { refresh } = await loginStudent1();
+  const res = await get('/api/enrollments/e1', `refresh=${refresh}`);
+  assert.equal(res.status, 200);
+  const session = readCookie(res, 'session');
+  const next = readCookie(res, 'refresh');
+  assert.ok(session && session.value.length > 0, '응답에 session 쿠키가 없음');
+  assert.ok(next && next.value.length > 0, '응답에 refresh 쿠키가 없음');
+  assert.ok(next.value !== refresh, '교체한 refresh token이 요청의 refresh token과 같음');
+  assert.ok(next.maxAge > session.maxAge, 'refresh 쿠키의 Max-Age가 session 쿠키의 Max-Age보다 크지 않음');
+});
+
+test('refresh token 교체: Next.js 서버는 교체한 뒤의 refresh token으로 다시 교체함', async () => {
+  const { refresh } = await loginStudent1();
+  const first = readCookie(await get('/api/enrollments/e1', `refresh=${refresh}`), 'refresh').value;
+  const res = await get('/api/enrollments/e1', `refresh=${first}`);
+  assert.equal(res.status, 200);
+  assert.ok(readCookie(res, 'refresh')?.value, '응답에 refresh 쿠키가 없음');
+});
+
+test('재사용 탐지: Next.js 서버는 이미 교체한 refresh token이 포함된 /api/ 요청에 401로 응답하고 refresh 쿠키를 지움', async () => {
+  const { refresh } = await loginStudent1();
+  assert.equal((await get('/api/enrollments/e1', `refresh=${refresh}`)).status, 200);
+  const res = await get('/api/enrollments/e1', `refresh=${refresh}`);
+  assert.equal(res.status, 401);
+  assert.equal(readCookie(res, 'refresh')?.maxAge, 0);
+  assert.equal(readCookie(res, 'session'), null);
+});
+
+test('refresh token 교체: Next.js 서버는 API에 없는 refresh token이 포함된 화면 요청을 /login으로 이동시키고 refresh 쿠키를 지움', async () => {
+  const res = await get('/enrollments', `refresh=${'A'.repeat(43)}`);
+  assert.equal(res.status, 307);
+  assert.equal(new URL(res.headers.get('location')).pathname, '/login');
+  assert.equal(readCookie(res, 'refresh')?.maxAge, 0);
+});
+
+test('refresh token 교체: Next.js 서버는 session 쿠키와 refresh 쿠키가 모두 없는 /api/ 요청에 401로 응답하고 쿠키를 설정하지 않음', async () => {
+  const res = await get('/api/enrollments/e1', '');
+  assert.equal(res.status, 401);
+  assert.equal(res.headers.getSetCookie().length, 0);
+});
