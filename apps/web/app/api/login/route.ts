@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requestApi } from '@/lib/api';
-import { SESSION_COOKIE } from '@/lib/session';
+import { readTokens, setTokenCookies, type Tokens } from '@/lib/session';
 
 // Origin 헤더가 있으면 Origin의 host가 요청의 Host 헤더와 같은지 비교한다. 브라우저는 교차 출처 POST 요청에 Origin 헤더를 붙인다.
 function isSameOrigin(req: Request): boolean {
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   }
 
   // Next.js 서버는 아이디와 비밀번호를 직접 확인하지 않고 API에 POST /auth/login으로 보낸다.
-  const login = await requestApi<{ token: string }>('/auth/login', {
+  const login = await requestApi<Tokens>('/auth/login', {
     method: 'POST',
     body: { username: body.username, password: body.password },
   });
@@ -33,26 +33,20 @@ export async function POST(req: Request) {
   if (login.status === 400 || login.status === 401) {
     return NextResponse.json({ error: 'invalid credentials' }, { status: 401 });
   }
-  const token = login.body?.token;
-  if (login.status !== 200 || typeof token !== 'string') {
+  const tokens = login.status === 200 ? readTokens(login.body) : null;
+  if (!tokens) {
     return NextResponse.json({ error: 'bad gateway' }, { status: 502 });
   }
 
   // 로그인 화면은 응답의 role로 이동할 화면을 정한다. Next.js 서버는 role을 API의 GET /auth/me 응답에서 읽는다.
-  const me = await requestApi<{ role: string }>('/auth/me', { token });
+  const me = await requestApi<{ role: string }>('/auth/me', { token: tokens.token });
   const role = me.body?.role;
   if (me.status !== 200 || typeof role !== 'string') {
     return NextResponse.json({ error: 'bad gateway' }, { status: 502 });
   }
 
-  // Next.js 서버는 API가 발급한 토큰이 포함된 쿠키(session)를 설정한다.
+  // Next.js 서버는 API가 발급한 access token이 포함된 쿠키(session)와 refresh token이 포함된 쿠키(refresh)를 설정한다.
   const res = NextResponse.json({ ok: true, role });
-  res.cookies.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true',
-    path: '/',
-    maxAge: 60 * 60,
-  });
+  setTokenCookies(res, tokens);
   return res;
 }
