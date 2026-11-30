@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { requestApi, type Course, type Enrollment } from '@/lib/api';
 import { getSession } from '@/lib/auth';
 import LogoutButton from '../logout-button';
+import CancelButton from './cancel-button';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,8 +26,7 @@ export default async function MyEnrollments() {
       <ul>
         {mine.map((e) => (
           <li key={e.id}>
-            {titleOf(e.courseId)} — <a href={`/api/enrollments/${e.id}`}>상세(JSON)</a> ·{' '}
-            <a href={`/api/enrollments/${e.id}/cancel`}>취소</a>
+            {titleOf(e.courseId)} — <a href={`/api/enrollments/${e.id}`}>상세(JSON)</a> <CancelButton id={e.id} />
           </li>
         ))}
       </ul>
