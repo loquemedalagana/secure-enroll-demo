@@ -63,6 +63,7 @@ model Enrollment {
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String
+  // API가 200으로 응답하는 로그인 요청 하나마다 randomUUID()로 만드는 값이다.
   familyId  String
   // refresh token의 SHA-256 해시(hex)다. API는 refresh token의 값을 DB에 저장하지 않는다.
   tokenHash String    @unique

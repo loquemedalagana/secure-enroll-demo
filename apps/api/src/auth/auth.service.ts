@@ -1,12 +1,13 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { requireSecret } from '../config.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './current-user.js';
 import { hashPassword, verifyPassword } from './password.js';
+import { REFRESH_TOKEN_TTL_SECONDS, hashRefreshToken, newRefreshToken } from './refresh-token.js';
 import { TOKEN_TTL_SECONDS, issueToken, verifyToken } from './token.js';
 
-export type LoginResult = { token: string; expiresIn: number };
+export type LoginResult = { token: string; expiresIn: number; refreshToken: string; refreshTokenExpiresIn: number };
 
 @Injectable()
 export class AuthService {
@@ -25,7 +26,21 @@ export class AuthService {
     });
     const matched = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
     if (!user || !matched) throw new UnauthorizedException();
-    return { token: issueToken(user.id, this.secret), expiresIn: TOKEN_TTL_SECONDS };
+    const refreshToken = newRefreshToken();
+    await this.prisma.refreshToken.create({
+      data: {
+        userId: user.id,
+        familyId: randomUUID(),
+        tokenHash: hashRefreshToken(refreshToken),
+        expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+      },
+    });
+    return {
+      token: issueToken(user.id, this.secret),
+      expiresIn: TOKEN_TTL_SECONDS,
+      refreshToken,
+      refreshTokenExpiresIn: REFRESH_TOKEN_TTL_SECONDS,
+    };
   }
 
   // 토큰이 유효하면 페이로드의 sub로 DB에서 사용자의 id와 role을 읽어 반환한다. role은 토큰이 아니라 DB에서 읽는다.

@@ -27,7 +27,7 @@ test('로그인: API는 아이디와 비밀번호를 올바르게 입력한 로�
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('cache-control'), 'no-store');
   const body = await res.json();
-  assert.deepEqual(Object.keys(body).sort(), ['expiresIn', 'token']);
+  assert.deepEqual(Object.keys(body).sort(), ['expiresIn', 'refreshToken', 'refreshTokenExpiresIn', 'token']);
   assert.equal(body.expiresIn, 3600);
   assert.equal(verifyToken(body.token, TOKEN_SECRET)?.sub, 'u1');
 });
