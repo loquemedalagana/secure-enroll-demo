@@ -21,8 +21,9 @@ model User {
   // scrypt 해시. 형식은 src/auth/password.ts 참고. 평문 비밀번호는 저장하지 않는다.
   passwordHash String
 
-  courses     Course[]
-  enrollments Enrollment[]
+  courses       Course[]
+  enrollments   Enrollment[]
+  refreshTokens RefreshToken[]
 
   @@map("users")
 }
@@ -57,4 +58,21 @@ model Enrollment {
   @@unique([userId, courseId])
   @@index([courseId])
   @@map("enrollments")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  familyId  String
+  // refresh token의 SHA-256 해시(hex)다. API는 refresh token의 값을 DB에 저장하지 않는다.
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
