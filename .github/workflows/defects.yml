@@ -6,7 +6,7 @@ name: defects
 # 이어서 수정 태그의 테스트를 두 태그의 코드에 실행한다.
 # 결함 태그의 코드에서는 실패한 테스트가 있고, 수정 태그의 코드에서는 모두 통과하는지 확인한다.
 # 재현 스크립트는 이 워크플로가 실행되는 커밋에 있는 파일을 쓰고, API의 코드만 태그의 코드를 쓴다.
-# 결함 4는 Next.js 서버의 결함이다. 결함 4의 job은 태그의 Next.js 서버도 띄우고, 테스트는 apps/api가 아니라 apps/web의 테스트를 실행한다.
+# 결함 4와 결함 5는 Next.js 서버의 결함이다. 두 결함의 job은 태그의 Next.js 서버도 띄우고, 테스트는 apps/api가 아니라 apps/web의 테스트를 실행한다.
 # 태그가 푸시될 때 실행하지 않는 이유: 그 경우 태그 시점의 워크플로 파일이 쓰이는데, 옛 태그에는 이 파일이 없다.
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         # 결함 태그와 수정 태그가 둘 다 있는 결함의 번호. 결함을 다룰 때마다 하나씩 추가한다.
-        n: [1, 2, 3, 4, 6, 8]
+        n: [1, 2, 3, 4, 5, 6, 8]
     services:
       postgres:
         # ci.yml, 로컬 compose.yaml과 같은 이미지·다이제스트다.
@@ -57,9 +57,9 @@ jobs:
       TOKEN_SECRET: dummy-ci-only-token-secret-000000000
       # 매트릭스 값은 명령 문자열에 직접 끼워 넣지 않고 환경 변수로 넘긴다.
       DEFECT: ${{ matrix.n }}
-      # 결함 4는 Next.js 서버의 결함이므로 Next.js 서버도 띄운다. 식 matrix.n == 4는 결함 4에서만 true를 반환하고,
-      # GitHub Actions는 반환값을 문자열 'true'로 WEB_DEFECT에 저장한다(reproduce.mjs의 WEB_DEFECTS에도 4가 있다).
-      WEB_DEFECT: ${{ matrix.n == 4 }}
+      # 결함 4와 결함 5는 Next.js 서버의 결함이므로 Next.js 서버도 띄운다. 식 matrix.n == 4 || matrix.n == 5는 두 결함에서만 true를 반환하고,
+      # GitHub Actions는 반환값을 문자열 'true'로 WEB_DEFECT에 저장한다(reproduce.mjs의 WEB_DEFECTS에도 4와 5가 있다).
+      WEB_DEFECT: ${{ matrix.n == 4 || matrix.n == 5 }}
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
       # 재현 스크립트(.github/scripts/defects)는 이 커밋의 것을 쓴다.
@@ -89,7 +89,7 @@ jobs:
           npm run build
           npm run db:migrate
           npm run db:seed
-      # 결함 4에서는 태그의 Next.js 서버도 띄운다. 설치와 빌드는 ci.yml의 web job과 같다.
+      # 결함 4와 결함 5에서는 태그의 Next.js 서버도 띄운다. 설치와 빌드는 ci.yml의 web job과 같다.
       - name: 결함 태그의 Next.js 서버 준비
         if: ${{ env.WEB_DEFECT == 'true' }}
         working-directory: at-defect/apps/web
@@ -112,7 +112,7 @@ jobs:
           # 실패가 있는 것이 기대다. 성공과 실패는 다음 줄의 스크립트가 정한다.
           node --test --test-concurrency=1 test-at-fix/*.test.mjs > "$RUNNER_TEMP/regression-defect.txt" 2>&1 || true
           node "$GITHUB_WORKSPACE/.github/scripts/defects/regression.mjs" "$DEFECT" defect "$RUNNER_TEMP/regression-defect.txt"
-      # 결함 4의 테스트는 apps/web에 있다. 수정 태그의 apps/web/tests를 결함 태그의 코드 옆에 복사한 뒤 실행한다.
+      # 결함 4와 결함 5의 테스트는 apps/web에 있다. 수정 태그의 apps/web/tests를 결함 태그의 코드 옆에 복사한 뒤 실행한다.
       # 복사한 helpers.mjs는 tests-at-fix 폴더를 기준으로 ../../..의 apps/api와 apps/web을 띄우므로, 결함 태그의 API와 Next.js 서버를 띄운다.
       - name: 결함 태그의 코드에 수정 태그의 apps/web 테스트 실행 (기대 - 실패 있음)
         if: ${{ !cancelled() && env.WEB_DEFECT == 'true' }}

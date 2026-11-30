@@ -1,9 +1,9 @@
 // 내려받은 태그의 API를 띄우고, 이 저장소(현재 커밋)의 재현 스크립트를 그 API에 실행한다.
-// 결함 4는 Next.js 서버의 결함이므로, 결함 4에서는 태그의 Next.js 서버도 띄우고 재현 스크립트를 Next.js 서버에 실행한다.
+// 결함 4와 결함 5는 Next.js 서버의 결함이므로, 두 결함에서는 태그의 Next.js 서버도 띄우고 재현 스크립트를 Next.js 서버에 실행한다.
 // 재현 스크립트는 태그가 만들어진 뒤에 추가되므로 태그 안에는 없다. 그래서 앱만 태그의 것을 쓴다.
 //
 // 사용법: node .github/scripts/defects/reproduce.mjs <결함 번호> <태그를 내려받은 폴더> <vulnerable|blocked>
-//   먼저 <폴더>/apps/api에서 설치, 빌드, 마이그레이션, 시드를 끝내야 한다. 결함 4에서는 <폴더>/apps/web에서 설치와 빌드도 끝내야 한다.
+//   먼저 <폴더>/apps/api에서 설치, 빌드, 마이그레이션, 시드를 끝내야 한다. 결함 4와 결함 5에서는 <폴더>/apps/web에서 설치와 빌드도 끝내야 한다.
 //   DATABASE_URL과 TOKEN_SECRET은 환경 변수로 받는다. API의 포트는 REPRODUCE_PORT(기본 4000), Next.js 서버의 포트는 REPRODUCE_WEB_PORT(기본 3000)다.
 //   판정이 기대와 다르면 종료 코드 1, 서버를 띄우지 못하면 2로 끝난다.
 // 스크립트는 서버 로그를 임시 파일에만 저장하고 화면에 출력하지 않는다. 결함 3이 있는 코드에서는 API가 토큰과 비밀번호를 서버 로그에 기록하기 때문이다.
@@ -26,8 +26,8 @@ if (!DATABASE_URL || !TOKEN_SECRET) {
   process.exit(2);
 }
 
-// Next.js 서버도 띄우는 결함의 번호. 결함 4는 Next.js 서버가 쿠키를 설정하는 코드에 있다.
-const WEB_DEFECTS = ['4'];
+// Next.js 서버도 띄우는 결함의 번호. 결함 4는 Next.js 서버가 쿠키를 설정하는 코드에, 결함 5는 Next.js 서버가 신청 취소를 받는 코드에 있다.
+const WEB_DEFECTS = ['4', '5'];
 const needsWeb = WEB_DEFECTS.includes(number);
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -91,7 +91,7 @@ if (!(await waitUntilUp())) {
   fail(`${tag}의 서버가 시작되지 않았습니다.`);
 }
 
-// 결함 4에서는 태그의 Next.js 서버를 띄운다. Next.js 서버의 API_BASE_URL은 위에서 띄운 태그의 API를 가리킨다.
+// 결함 4와 결함 5에서는 태그의 Next.js 서버를 띄운다. Next.js 서버의 API_BASE_URL은 위에서 띄운 태그의 API를 가리킨다.
 // Next.js 서버의 출력은 API의 서버 로그와 다른 임시 파일에만 저장한다.
 let web;
 if (needsWeb) {
