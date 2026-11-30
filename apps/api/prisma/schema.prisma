@@ -48,6 +48,8 @@ model Enrollment {
   courseId String
   // 개인정보 예시 컬럼. 값은 더미다.
   phone     String
+  // 신청 메모. 학생이 신청하는 화면의 메모 입력 칸에 쓴 HTML 문자열이다. 메모 없이 신청하면 빈 문자열이 저장된다.
+  memo      String   @default("")
   createdAt DateTime @default(now())
 
   user   User   @relation(fields: [userId], references: [id])
