@@ -1,9 +1,14 @@
+import sanitizeHtml from 'sanitize-html';
 import { redirect } from 'next/navigation';
 import { requestApi, type RosterEntry } from '@/lib/api';
 import { getSession } from '@/lib/auth';
 import LogoutButton from '../../../logout-button';
 
 export const dynamic = 'force-dynamic';
+
+// 신청 메모를 출력하기 전에 허용 목록(allowlist)으로 sanitize한다. 허용한 태그만 남기고, 모든 속성(onerror 등)과
+// 허용하지 않은 태그(script, a 등)를 제거한다. 허용 목록에 둔 태그는 메모 입력 칸이 만드는 서식이다.
+const MEMO_ALLOWLIST = { allowedTags: ['b', 'i', 'u', 'div', 'br'], allowedAttributes: {} };
 
 // 수강생 명단 화면. 강의 하나의 신청과 신청 메모를 보여 준다.
 export default async function RosterPage({ params }: { params: { id: string } }) {
@@ -29,8 +34,8 @@ export default async function RosterPage({ params }: { params: { id: string } })
               <td>{e.id}</td>
               <td>{e.userId}</td>
               <td>{e.phone}</td>
-              {/* 메모 입력 칸(contenteditable)이 만드는 HTML의 서식(<b>, <div>)을 보여 주려고 HTML로 출력한다. */}
-              <td dangerouslySetInnerHTML={{ __html: e.memo }} />
+              {/* 메모 입력 칸(contenteditable)이 만드는 HTML의 서식(<b>, <div>)을 보여 준다. 출력하기 전에 허용 목록으로 sanitize한다. */}
+              <td dangerouslySetInnerHTML={{ __html: sanitizeHtml(e.memo, MEMO_ALLOWLIST) }} />
             </tr>
           ))}
         </tbody>

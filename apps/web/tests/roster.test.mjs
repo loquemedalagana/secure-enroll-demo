@@ -12,8 +12,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const API = `http://127.0.0.1:${API_PORT}`;
 let servers;
 
-// student3이 신청 메모에 넣는 HTML. <b>질문</b>은 메모 입력 칸이 만드는 서식이고, <img onerror>는 공격자가 삽입한 스크립트다.
-const MEMO = `<b>질문</b><img src="x" onerror="this.after('스크립트가 실행됨')">`;
+// student3이 신청 메모에 넣는 HTML. <b>질문</b>은 메모 입력 칸이 만드는 서식이고, 나머지는 공격자가 삽입한 스크립트다.
+const MEMO = `<b>질문</b><img src="x" onerror="this.after('스크립트가 실행됨')"><script>alert(1)</script><a href="javascript:alert(1)">링크</a>`;
 let enrollmentId;
 let rosterHtml;
 
@@ -64,4 +64,10 @@ test('저장형 XSS 방어: Next.js 서버는 담당 강사의 요청이 있으�
 
 test('HTML sanitization: Next.js 서버는 담당 강사의 요청이 있으면 허용 목록에 있는 <b> 태그를 수정 없이 포함한 HTML을 응답으로 보냄', () => {
   assert.ok(rosterHtml.includes('<b>질문</b>'), '수강생 명단 화면의 HTML에 <b>질문</b>이 없음');
+});
+
+test('저장형 XSS 방어: Next.js 서버는 담당 강사의 요청이 있으면 학생이 memo 필드에 삽입한 <script> 태그와 href가 javascript:인 <a> 태그를 HTML sanitization으로 제거한 HTML을 응답으로 보냄', () => {
+  // 페이지에는 Next.js가 넣은 <script> 태그가 있으므로, 메모에서 온 스크립트(alert(1))와 javascript:가 없는지로 확인한다.
+  assert.ok(!rosterHtml.includes('alert(1)'), '수강생 명단 화면의 HTML에 메모의 스크립트(alert(1))가 남음');
+  assert.doesNotMatch(rosterHtml, /javascript:/i);
 });
