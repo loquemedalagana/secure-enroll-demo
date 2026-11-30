@@ -68,6 +68,9 @@ model RefreshToken {
   familyId  String
   // refresh token의 SHA-256 해시(hex)다. API는 refresh token의 값을 DB에 저장하지 않는다.
   tokenHash String    @unique
+  // 로그인할 때 발급한 CSRF token의 SHA-256 해시(hex)다. refresh token을 교체하면 새 행에 그대로 옮겨 적는다.
+  // 이 컬럼을 추가하기 전에 저장된 행에는 값이 없다(NULL).
+  csrfTokenHash String?
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime  @default(now())

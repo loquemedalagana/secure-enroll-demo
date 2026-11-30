@@ -4,11 +4,14 @@ import { requireSecret } from '../config.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './current-user.js';
+import { hashCsrfToken, newCsrfToken } from './csrf-token.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { REFRESH_TOKEN_TTL_SECONDS, hashRefreshToken, newRefreshToken } from './refresh-token.js';
 import { TOKEN_TTL_SECONDS, issueToken, verifyToken } from './token.js';
 
 export type LoginResult = { token: string; expiresIn: number; refreshToken: string; refreshTokenExpiresIn: number };
+// 로그인 응답에만 CSRF token이 있다. POST /auth/refresh의 응답에는 CSRF token을 포함하지 않는다.
+export type LoginResponse = LoginResult & { csrfToken: string };
 
 // users 행에 행 단위 락(FOR NO KEY UPDATE)을 건다. 교체 트랜잭션과 revokeUserTokensIfFamilyActive의 트랜잭션은 이 락을 먼저 건다.
 // 그래서 같은 사용자의 두 트랜잭션은 차례로 실행되고, 뒤에 실행되는 트랜잭션은 앞의 트랜잭션이 커밋한 행을 조회한다.
@@ -28,7 +31,7 @@ export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
 
   // 존재하지 않는 아이디와 잘못 입력한 비밀번호를 구분하지 않고 모두 401로 응답한다.
-  async login(username: string, password: string): Promise<LoginResult> {
+  async login(username: string, password: string): Promise<LoginResponse> {
     const user = await this.prisma.user.findUnique({
       where: { username },
       select: { id: true, passwordHash: true },
@@ -36,11 +39,13 @@ export class AuthService {
     const matched = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
     if (!user || !matched) throw new UnauthorizedException();
     const refreshToken = newRefreshToken();
+    const csrfToken = newCsrfToken();
     await this.prisma.refreshToken.create({
       data: {
         userId: user.id,
         familyId: randomUUID(),
         tokenHash: hashRefreshToken(refreshToken),
+        csrfTokenHash: hashCsrfToken(csrfToken),
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
       },
     });
@@ -49,6 +54,7 @@ export class AuthService {
       expiresIn: TOKEN_TTL_SECONDS,
       refreshToken,
       refreshTokenExpiresIn: REFRESH_TOKEN_TTL_SECONDS,
+      csrfToken,
     };
   }
 
@@ -76,7 +82,13 @@ export class AuthService {
       });
       if (count !== 1) return false;
       await tx.refreshToken.create({
-        data: { userId: row.userId, familyId: row.familyId, tokenHash: hashRefreshToken(next), expiresAt: row.expiresAt },
+        data: {
+          userId: row.userId,
+          familyId: row.familyId,
+          tokenHash: hashRefreshToken(next),
+          csrfTokenHash: row.csrfTokenHash,
+          expiresAt: row.expiresAt,
+        },
       });
       return true;
     });
