@@ -28,7 +28,7 @@ export class EnrollmentsService {
   // 강의 행에 행 단위 락을 건다(FOR UPDATE). 락을 건 트랜잭션이 끝날 때까지 같은 강의에 대한 다른 신청의 트랜잭션은 기다린다.
   // 그래서 동시에 온 두 요청이 모두 삽입 전의 신청 수를 읽어 정원을 넘기는 일이 없다. 다른 강의의 신청은 기다리지 않는다.
   // 이 방식을 고른 이유는 docs/decisions.md 11번에 있다.
-  async create(userId: string, courseId: string, phone: string): Promise<EnrollmentView> {
+  async create(userId: string, courseId: string, phone: string, memo?: string): Promise<EnrollmentView> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const courses = await tx.$queryRaw<{ capacity: number }[]>`
@@ -37,7 +37,7 @@ export class EnrollmentsService {
         if (!course) throw new NotFoundException();
         const taken = await tx.enrollment.count({ where: { courseId } });
         if (taken >= course.capacity) throw new ConflictException();
-        return tx.enrollment.create({ data: { userId, courseId, phone }, select: VIEW });
+        return tx.enrollment.create({ data: { userId, courseId, phone, memo }, select: VIEW });
       });
     } catch (error) {
       // 같은 학생이 같은 강의를 다시 신청하면 (사용자, 강의) 고유 제약 조건을 위반해 Prisma가 P2002 오류를 던진다. 이때 409로 응답한다.

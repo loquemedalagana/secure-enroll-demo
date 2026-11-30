@@ -116,12 +116,35 @@ test('신청 생성: API는 존재하지 않는 강의를 신청한 요청에 40
   assert.deepEqual(await res.json(), { error: 'not_found' });
 });
 
-test('신청 생성: API는 형식이 잘못된 request body에 400으로 응답함', async () => {
+test('입력값 검증: API는 잘못된 형식의 request body에 400으로 응답함', async () => {
   assert.equal((await enroll('student3', 'c4', { phone: '01000000003' })).status, 400);
   assert.equal((await enroll('student3', 'c4', { courseId: 4 })).status, 400);
-  assert.equal((await enroll('student3', 'c4', { memo: '선언하지 않은 필드' })).status, 400);
+  assert.equal((await enroll('student3', 'c4', { role: 'admin' })).status, 400);
+  assert.equal((await enroll('student3', 'c4', { memo: 1 })).status, 400);
+  assert.equal((await enroll('student3', 'c4', { memo: 'a'.repeat(501) })).status, 400);
   assert.equal((await call('POST', '/enrollments', auth.student3, {})).status, 400);
   assert.equal(await countIn('c4'), 0);
+});
+
+test('신청 생성: API는 학생이 보낸 500자 메모를 수정 없이 저장하고, 신청 생성의 응답에는 메모를 포함하지 않음', async () => {
+  const memo = `<b>질문</b>${'가'.repeat(491)}`;
+  assert.equal(memo.length, 500);
+  const res = await enroll('student3', 'c4', { memo });
+  assert.equal(res.status, 201);
+  const created = await res.json();
+  assert.deepEqual(Object.keys(created).sort(), ['courseId', 'id', 'phone', 'userId']);
+  const row = (await db.query('select memo from enrollments where id = $1', [created.id])).rows[0];
+  assert.equal(row.memo, memo);
+  await cleanup();
+});
+
+test('신청 생성: API는 메모 값이 필요없는 신청 생성 요청의 memo 필드에 든 값을 빈 문자열로 저장함', async () => {
+  const res = await enroll('student3', 'c4');
+  assert.equal(res.status, 201);
+  const { id } = await res.json();
+  const row = (await db.query('select memo from enrollments where id = $1', [id])).rows[0];
+  assert.equal(row.memo, '');
+  await cleanup();
 });
 
 test('정원: API는 정원이 찬 강의를 신청한 요청에 409로 응답함', async () => {
