@@ -60,22 +60,23 @@ test('refresh token 교체: Next.js 서버는 교체한 뒤의 refresh token으�
   assert.ok(readCookie(res, 'refresh')?.value, '응답에 refresh 쿠키가 없음');
 });
 
-test('재사용 탐지: Next.js 서버는 이미 교체한 refresh token이 포함된 /api/ 요청에 401로 응답하고 refresh 쿠키를 지움', async () => {
-  // API는 이 요청에서 student3의 refresh token을 모두 폐기한다. 그래서 다른 테스트 파일이 쓰지 않는 student3으로 실행한다.
+test('유예 시간: Next.js 서버는 교체한 지 30초가 지나지 않은 refresh token이 포함된 /api/ 요청에 401로 응답하고 refresh 쿠키를 지우지 않으며, 교체한 refresh token은 계속 쓸 수 있음', async () => {
   const { refresh } = await login('student3');
   // student3은 신청이 없으므로, 첫 요청은 내 신청 내역 화면(/enrollments)으로 보내 교체한다.
-  assert.equal((await get('/enrollments', `refresh=${refresh}`)).status, 200);
+  const first = await get('/enrollments', `refresh=${refresh}`);
+  assert.equal(first.status, 200);
+  const rotated = readCookie(first, 'refresh').value;
   const res = await get('/api/enrollments/e1', `refresh=${refresh}`);
   assert.equal(res.status, 401);
-  assert.equal(readCookie(res, 'refresh')?.maxAge, 0);
-  assert.ok(readCookie(res, 'session') === null, '응답에 session 쿠키가 있음');
+  assert.equal(res.headers.getSetCookie().length, 0);
+  assert.equal((await get('/enrollments', `refresh=${rotated}`)).status, 200);
 });
 
-test('refresh token 교체: Next.js 서버는 API에 없는 refresh token이 포함된 화면 요청을 /login으로 이동시키고 refresh 쿠키를 지움', async () => {
+test('refresh token 교체: Next.js 서버는 API에 없는 refresh token이 포함된 화면 요청을 /login으로 이동시키고, API가 401로 응답했으므로 refresh 쿠키를 지우지 않음', async () => {
   const res = await get('/enrollments', `refresh=${'A'.repeat(43)}`);
   assert.equal(res.status, 307);
   assert.equal(new URL(res.headers.get('location')).pathname, '/login');
-  assert.equal(readCookie(res, 'refresh')?.maxAge, 0);
+  assert.equal(res.headers.getSetCookie().length, 0);
 });
 
 test('refresh token 교체: Next.js 서버는 session 쿠키와 refresh 쿠키가 모두 없는 /api/ 요청에 401로 응답하고 쿠키를 설정하지 않음', async () => {

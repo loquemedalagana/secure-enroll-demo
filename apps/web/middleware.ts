@@ -13,10 +13,12 @@ export async function middleware(req: NextRequest) {
   const refreshed = await requestApi('/auth/refresh', { method: 'POST', body: { refreshToken } });
   const tokens = refreshed.status === 200 ? readTokens(refreshed.body) : null;
   if (!tokens) {
-    // API가 200으로 응답하지 않으면(401, 400, 404, 5xx, requestApi의 502, 형식이 다른 200) refresh 쿠키를 지운다.
-    // 같은 refresh token을 다시 보내면 API는 재사용으로 판단해 사용자의 refresh token을 모두 폐기한다.
     const res = deny(req);
-    res.cookies.set(REFRESH_COOKIE, '', { path: '/', maxAge: 0 });
+    // API가 401로 응답하면 refresh 쿠키를 지우지 않는다. 탭 두 개가 같은 refresh token을 보내 한 탭이 유예 시간의 401을 받으면,
+    // 이 응답이 다른 탭이 받은 새 refresh 쿠키보다 늦게 도착해 그 쿠키를 지울 수 있기 때문이다.
+    // 그 밖의 실패(400, 404, 5xx, requestApi의 502, 형식이 다른 200)에는 refresh 쿠키를 지운다.
+    // API가 교체한 뒤에 응답이 도착하지 않았을 수 있고, 유예 시간이 지난 뒤에 같은 refresh token을 다시 보내면 API는 재사용으로 판단한다.
+    if (refreshed.status !== 401) res.cookies.set(REFRESH_COOKIE, '', { path: '/', maxAge: 0 });
     return res;
   }
 
