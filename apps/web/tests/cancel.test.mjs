@@ -90,7 +90,7 @@ test('신청 취소 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https
   }
 });
 
-test('신청 취소 CSRF 방어: Next.js 서버는 X-CSRF-Token 헤더가 없거나 그 값이 로그인할 때 받은 CSRF token과 다른 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음', async () => {
+test('신청 취소 CSRF 방어: Next.js 서버는 요청 헤더에 X-CSRF-Token이 없는 DELETE 요청과, X-CSRF-Token의 CSRF token이 로그인한 학생의 CSRF token과 다른 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음', async () => {
   const { cookie, id } = await enrollStudent5();
   try {
     const missing = await fetch(`${BASE}/api/enrollments/${id}`, { method: 'DELETE', headers: { cookie } });
@@ -103,7 +103,7 @@ test('신청 취소 CSRF 방어: Next.js 서버는 X-CSRF-Token 헤더가 없거
   }
 });
 
-test('신청 CSRF 방어: Next.js 서버는 X-CSRF-Token 헤더가 없는 신청 요청에 403으로 응답함', async () => {
+test('신청 CSRF 방어: Next.js 서버는 요청 헤더에 X-CSRF-Token이 없는 신청 요청에 403으로 응답함', async () => {
   const { cookie, id } = await enrollStudent5();
   try {
     const res = await fetch(`${BASE}/api/enrollments`, {
@@ -117,7 +117,7 @@ test('신청 CSRF 방어: Next.js 서버는 X-CSRF-Token 헤더가 없는 신청
   }
 });
 
-test('쿠키 보안 속성: Next.js 서버는 로그인 응답의 csrf 쿠키에 HttpOnly, SameSite=Lax, Path=/ 속성을 포함하고, 로그아웃 응답에서 csrf 쿠키를 지움', async () => {
+test('쿠키 보안 속성: Next.js 서버는 로그인 응답의 csrf 쿠키에 HttpOnly, SameSite=Lax, Path=/ 속성을 포함하고, 로그아웃 응답에서 csrf 쿠키의 Max-Age를 0으로 설정함(브라우저가 쿠키를 삭제함)', async () => {
   const login = await fetch(`${BASE}/api/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
