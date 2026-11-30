@@ -4,6 +4,7 @@ import { AuthService, type LoginResult } from './auth.service.js';
 import { type AuthUser, CurrentUser } from './current-user.js';
 import { LoginDto } from './login.dto.js';
 import { Public } from './public.decorator.js';
+import { RefreshTokenDto } from './refresh-token.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -16,6 +17,15 @@ export class AuthController {
   @Header('Cache-Control', 'no-store')
   login(@Body() body: LoginDto): Promise<LoginResult> {
     return this.auth.login(body.username, body.password);
+  }
+
+  @Public()
+  @Post('refresh')
+  @HttpCode(200)
+  // access token과 refresh token이 포함된 응답을 중간 캐시가 저장하지 않게 한다.
+  @Header('Cache-Control', 'no-store')
+  refresh(@Body() body: RefreshTokenDto): Promise<LoginResult> {
+    return this.auth.refresh(body.refreshToken);
   }
 
   // 요청한 사람의 id와 역할로 응답한다.

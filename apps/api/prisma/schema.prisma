@@ -60,6 +60,7 @@ model Enrollment {
   @@map("enrollments")
 }
 
+// API는 refresh token을 교체하면서 교체 전 행과 userId, familyId, expiresAt이 같은 새 행을 저장한다.
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String

@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { requireSecret } from '../config.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from './current-user.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -8,6 +9,14 @@ import { REFRESH_TOKEN_TTL_SECONDS, hashRefreshToken, newRefreshToken } from './
 import { TOKEN_TTL_SECONDS, issueToken, verifyToken } from './token.js';
 
 export type LoginResult = { token: string; expiresIn: number; refreshToken: string; refreshTokenExpiresIn: number };
+
+// users 행에 행 단위 락(FOR NO KEY UPDATE)을 건다. 교체 트랜잭션과 revokeUserTokensIfFamilyActive의 트랜잭션은 이 락을 먼저 건다.
+// 그래서 같은 사용자의 두 트랜잭션은 차례로 실행되고, 뒤에 실행되는 트랜잭션은 앞의 트랜잭션이 커밋한 행을 조회한다.
+// 락을 걸지 않으면, PostgreSQL의 기본 격리 수준(READ COMMITTED)에서 모두 폐기하는 UPDATE는 진행 중인 교체 트랜잭션이 저장한 새 행을 폐기하지 못한다.
+// FOR NO KEY UPDATE는 로그인의 INSERT가 외래 키를 확인하며 거는 FOR KEY SHARE와 충돌하지 않으므로, 로그인 요청은 이 락을 기다리지 않는다.
+async function lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
+}
 
 @Injectable()
 export class AuthService {
@@ -41,6 +50,64 @@ export class AuthService {
       refreshToken,
       refreshTokenExpiresIn: REFRESH_TOKEN_TTL_SECONDS,
     };
+  }
+
+  // POST /auth/refresh: refresh token을 교체한다. 요청에 포함된 refresh token의 행을 폐기하고, 새 access token과 새 refresh token을 발급한다.
+  // refresh token이 존재하지 않거나, 만료됐거나, 폐기된 경우를 구분하지 않고 모두 401로 응답한다.
+  async refresh(refreshToken: string): Promise<LoginResult> {
+    const nowMs = Date.now();
+    // API는 refresh token을 timingSafeEqual로 비교하지 않고 SHA-256 해시로 행을 조회한다.
+    // 공격자가 응답 시간으로 tokenHash를 알아내도, tokenHash에서 refresh token을 계산할 수 없다.
+    const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(refreshToken) } });
+    if (!row) throw new UnauthorizedException();
+    if (row.revokedAt !== null) {
+      await this.revokeUserTokensIfFamilyActive(row, nowMs);
+      throw new UnauthorizedException();
+    }
+    if (row.expiresAt.getTime() <= nowMs) throw new UnauthorizedException();
+
+    const next = newRefreshToken();
+    // updateMany에 revokedAt: null 조건을 붙인다. 같은 refresh token이 포함된 요청 두 개가 동시에 와도 count가 1인 요청은 하나뿐이다.
+    const rotated = await this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, row.userId);
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: row.id, revokedAt: null },
+        data: { revokedAt: new Date(nowMs) },
+      });
+      if (count !== 1) return false;
+      await tx.refreshToken.create({
+        data: { userId: row.userId, familyId: row.familyId, tokenHash: hashRefreshToken(next), expiresAt: row.expiresAt },
+      });
+      return true;
+    });
+    // 같은 refresh token이 포함된 요청을 API가 먼저 처리하면서 행을 폐기했으면 updateMany의 count는 0이다.
+    // count가 0인 요청은 폐기된 refresh token이 포함된 요청과 같게 처리한다.
+    if (!rotated) {
+      await this.revokeUserTokensIfFamilyActive(row, nowMs);
+      throw new UnauthorizedException();
+    }
+    return {
+      token: issueToken(row.userId, this.secret, nowMs),
+      expiresIn: TOKEN_TTL_SECONDS,
+      refreshToken: next,
+      refreshTokenExpiresIn: Math.floor((row.expiresAt.getTime() - nowMs) / 1000),
+    };
+  }
+
+  // familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면, userId가 같은 행을 모두 폐기한다.
+  // familyId가 같은 행이 모두 폐기됐거나 만료됐으면 아무 행도 폐기하지 않는다.
+  // 확인하는 count와 폐기하는 updateMany는 lockUser를 먼저 실행하는 트랜잭션 하나로 실행한다.
+  // refresh()는 이 트랜잭션이 커밋된 뒤에 401을 throw한다. 401을 throw하는 트랜잭션 안에서 폐기하면 Prisma가 폐기한 행도 롤백하기 때문이다.
+  private async revokeUserTokensIfFamilyActive(row: { userId: string; familyId: string }, nowMs: number): Promise<void> {
+    const now = new Date(nowMs);
+    await this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, row.userId);
+      const active = await tx.refreshToken.count({
+        where: { familyId: row.familyId, revokedAt: null, expiresAt: { gt: now } },
+      });
+      if (active === 0) return;
+      await tx.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: now } });
+    });
   }
 
   // 토큰이 유효하면 페이로드의 sub로 DB에서 사용자의 id와 role을 읽어 반환한다. role은 토큰이 아니라 DB에서 읽는다.
