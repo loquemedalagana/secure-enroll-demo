@@ -165,7 +165,7 @@ try {
   await second.text();
   values.access.add(jar.cookies.get('session'));
   values.refresh.add(jar.cookies.get('refresh'));
-  console.log(`POST /api/login ${login.status}, GET /enrollments ${first.status}, GET /enrollments(refresh 쿠키만) ${second.status}`);
+  console.log(`POST /api/login 상태 코드 ${login.status}, GET /enrollments 상태 코드 ${first.status}, GET /enrollments(refresh 쿠키만) 상태 코드 ${second.status}`);
   if (login.status !== 200 || first.status !== 200 || second.status !== 200 || values.access.size !== 2 || values.refresh.size !== 2) {
     throw new Error('로그인과 refresh token 교체가 끝나지 않았습니다.');
   }
