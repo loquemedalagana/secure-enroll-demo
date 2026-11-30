@@ -1,8 +1,7 @@
 import { Controller, Get, Header, Param, Query } from '@nestjs/common';
 import { Public } from '../auth/public.decorator.js';
 import { Authorize } from '../authz/authorize.decorator.js';
-import type { EnrollmentView } from '../enrollments/enrollments.service.js';
-import { type CourseView, CoursesService } from './courses.service.js';
+import { type CourseView, CoursesService, type RosterView } from './courses.service.js';
 import { SearchCoursesDto } from './search-courses.dto.js';
 
 @Controller('courses')
@@ -20,7 +19,7 @@ export class CoursesController {
   @Get(':id/enrollments')
   @Authorize('roster:read', { resource: 'course' })
   @Header('Cache-Control', 'no-store')
-  roster(@Param('id') id: string): Promise<EnrollmentView[]> {
+  roster(@Param('id') id: string): Promise<RosterView[]> {
     return this.courses.roster(id);
   }
 }
