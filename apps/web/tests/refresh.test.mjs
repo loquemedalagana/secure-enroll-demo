@@ -32,7 +32,7 @@ async function loginStudent1() {
     body: JSON.stringify({ username: 'student1', password: 'student1-pass' }),
   });
   assert.equal(res.status, 200);
-  return { session: readCookie(res, 'session').value, refresh: readCookie(res, 'refresh').value };
+  return { session: readCookie(res, 'session').value, refresh: readCookie(res, 'refresh').value, csrf: readCookie(res, 'csrf').value };
 }
 
 function get(path, cookie) {
@@ -100,8 +100,8 @@ test('로그아웃 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https:
 });
 
 test('로그아웃: Next.js 서버는 로그아웃 요청에 204로 응답하고 두 쿠키를 지우며, 그 refresh token으로는 교체하지 못함', async () => {
-  const { session, refresh } = await loginStudent1();
-  const res = await logout({ 'content-type': 'application/json', origin: BASE }, `session=${session}; refresh=${refresh}`);
+  const { session, refresh, csrf } = await loginStudent1();
+  const res = await logout({ 'content-type': 'application/json', origin: BASE, 'x-csrf-token': csrf }, `session=${session}; refresh=${refresh}`);
   assert.equal(res.status, 204);
   assert.equal(readCookie(res, 'session')?.maxAge, 0);
   assert.equal(readCookie(res, 'refresh')?.maxAge, 0);

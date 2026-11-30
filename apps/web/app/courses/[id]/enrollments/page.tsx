@@ -1,7 +1,9 @@
+import { cookies } from 'next/headers';
 import sanitizeHtml from 'sanitize-html';
 import { redirect } from 'next/navigation';
 import { requestApi, type RosterEntry } from '@/lib/api';
 import { getSession } from '@/lib/auth';
+import { CSRF_COOKIE } from '@/lib/session';
 import LogoutButton from '../../../logout-button';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +25,7 @@ export default async function RosterPage({ params }: { params: { id: string } })
   return (
     <main>
       <h1>수강생 명단</h1>
-      <LogoutButton />
+      <LogoutButton csrfToken={cookies().get(CSRF_COOKIE)?.value ?? ''} />
       <table>
         <thead>
           <tr><th>신청</th><th>사용자</th><th>연락처</th><th>메모</th></tr>

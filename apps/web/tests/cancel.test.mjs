@@ -132,8 +132,46 @@ test('쿠키 보안 속성: Next.js 서버는 로그인 응답의 csrf 쿠키에
   assert.ok(names.includes('path=/'), 'Path=/ 속성이 없음');
 
   const cookie = login.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
-  const out = await fetch(`${BASE}/api/logout`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' });
+  const csrf = header.split(';')[0].slice('csrf='.length);
+  const out = await fetch(`${BASE}/api/logout`, { method: 'POST', headers: { cookie, 'content-type': 'application/json', 'x-csrf-token': csrf }, body: '{}' });
   assert.equal(out.status, 204);
   const cleared = out.headers.getSetCookie().find((value) => value.startsWith('csrf='));
   assert.ok(cleared && /max-age=0/i.test(cleared), '로그아웃 응답이 csrf 쿠키를 지우지 않음');
+});
+
+// student6으로 Next.js 서버에 로그인하고, Cookie 헤더에 넣을 값과 csrf 쿠키의 CSRF token을 반환한다.
+async function loginStudent6() {
+  const login = await fetch(`${BASE}/api/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'student6', password: 'student6-pass' }),
+  });
+  assert.equal(login.status, 200);
+  const pairs = login.headers.getSetCookie().map((header) => header.split(';')[0]);
+  return { pairs, csrf: pairs.find((pair) => pair.startsWith('csrf='))?.slice('csrf='.length) ?? '' };
+}
+
+function logout(cookie, csrf) {
+  return fetch(`${BASE}/api/logout`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json', ...(csrf === undefined ? {} : { 'x-csrf-token': csrf }) },
+    body: '{}',
+  });
+}
+
+test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 있고 요청 헤더에 X-CSRF-Token이 없거나 다른 로그아웃 요청에 403으로 응답하고 쿠키를 지우지 않음', async () => {
+  const { pairs } = await loginStudent6();
+  const cookie = pairs.join('; ');
+  for (const csrf of [undefined, 'C'.repeat(43)]) {
+    const res = await logout(cookie, csrf);
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.getSetCookie().length, 0);
+  }
+});
+
+test('로그아웃: Next.js 서버는 session 쿠키가 없는 로그아웃 요청에는 CSRF token을 확인하지 않고 204로 응답함', async () => {
+  const { pairs } = await loginStudent6();
+  const withoutSession = pairs.filter((pair) => !pair.startsWith('session=')).join('; ');
+  const res = await logout(withoutSession);
+  assert.equal(res.status, 204);
 });

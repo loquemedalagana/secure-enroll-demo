@@ -26,7 +26,7 @@ export default async function MyEnrollments() {
   return (
     <main>
       <h1>내 신청 내역</h1>
-      <LogoutButton />
+      <LogoutButton csrfToken={csrfToken} />
       <ul>
         {mine.map((e) => (
           <li key={e.id}>
