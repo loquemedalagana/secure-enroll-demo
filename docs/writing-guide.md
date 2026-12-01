@@ -163,6 +163,9 @@
 | 허용 목록(allow-list) | 화이트리스트, 화이트 리스트 | 허용할 것을 미리 적어 둔 목록입니다. 목록에 없는 것은 제거하거나 거부합니다. 문서마다 처음 한 번은 "허용 목록(allow-list, 화이트리스트)"이라고 쓰고, 그다음부터는 "허용 목록"이라고 씁니다. 코드의 이름(`MEMO_ALLOWLIST`, `ValidationPipe`의 `whitelist` 옵션)은 그대로 적습니다 |
 | HTML sanitization, sanitize하다 | 살균, 무해화, 정제 | HTML 문자열에서 스크립트를 실행할 수 있는 태그와 속성을 제거하고, 허용한 태그를 남기는 일입니다. 영문 그대로 씁니다. "메모를 sanitize한 뒤에 `dangerouslySetInnerHTML`로 출력합니다" |
 | same-origin policy | 동일 출처 정책 | 영문 그대로 씁니다 |
+| 저장형 XSS | 크로스 사이트 스크립팅 | 문서마다 처음 한 번은 "저장형 XSS(stored XSS)"라고 씁니다. "크로스 사이트 스크립팅"은 분류의 CWE-79 이름에만 적고, 본문에는 "XSS"라고 씁니다 |
+| CSRF token | CSRF 토큰 | access token, refresh token과 같이 token의 이름은 영문 그대로 씁니다 |
+| 컬럼 | 열 | DB 테이블의 column입니다. DB를 말하는 문장에는 항상 "컬럼"이라고 씁니다. "`enrollments` 테이블의 `memo` 컬럼"이라고 씁니다. DB의 row는 "행"이라고 씁니다. "열"은 문서의 표에만 씁니다 |
 
 - 표준 용어는 풀어 쓰지 않습니다: 시행 지점(PEP), 판단(PE), RBAC, ABAC, IDOR, request body.
 - 영문으로 쓰는 개발 용어는 한자어로 옮기지 않고 영문 그대로 씁니다: raw 쿼리, mock, request body, prepared statement. 문장을 고칠 때 옮긴 말이 남아 있으면 문장과 함께 고칩니다.
