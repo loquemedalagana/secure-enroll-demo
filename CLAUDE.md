@@ -7,7 +7,7 @@
 
 ## 구조와 범위
 - 구조: `apps/web`(Next.js), `apps/api`(Nest.js), `k8s/`, `docs/`, `.github/`. 앱마다 독립된 package.json과 package-lock.json을 둔다.
-- 허용하는 구성: Nest.js, Prisma, PostgreSQL, 로컬용 docker compose, GitHub Actions 워크플로, kind 클러스터용 매니페스트(`k8s/` 아래).
+- 허용하는 구성: Nest.js, Prisma, PostgreSQL, 로컬용 docker compose, GitHub Actions 워크플로, kind 클러스터용 매니페스트(`k8s/` 아래), 패킷 캡처에 사용하는 도구 이미지(`nicolaka/netshoot`).
 - UI 꾸미기, 외부 서비스 연동, 용도가 겹치는 라이브러리는 추가하지 않는다. 의존성을 추가할 때는 이유를 커밋 메시지에 적는다.
 - Next.js 메이저 상향은 범위 밖이다. 권고 예외 목록(사유·만료일) 방식을 유지한다.
 
@@ -27,6 +27,8 @@
 - 공개된 CVE를 재현하는 익스플로잇 코드나 취약 버전 설치 데모는 만들지 않는다.
 - 이 데모가 의도한 결함과 그 검증 테스트는 위 항목에 해당하지 않는다. v1의 결함은 `vulnerable` 브랜치에 있다. v2의 결함은 PR 브랜치의 커밋과 태그로만 남기고, `main`의 병합 지점에는 두지 않는다.
 - 로그에 전화번호, 비밀번호, 토큰 값을 남기지 않는다.
+- 패킷은 저장소에 있는 스크립트가 띄운 컨테이너에서만 캡처한다.
+- access token, refresh token, 비밀번호, 전화번호 값이 포함된 pcap 파일은 커밋하지 않고 CI에서 artifact로 올리지 않는다. 패킷을 캡처한 스크립트는 끝나기 전에 pcap 파일을 삭제한다.
 
 ## 문서
 - 한계는 '한계' 절에 사실로만 적는다. 방어적인 문장, 비유, 번역투는 쓰지 않는다.

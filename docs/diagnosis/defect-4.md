@@ -227,10 +227,10 @@ flowchart TB
 
 ### 4.1 조치 방안 비교
 
-토큰을 저장하는 곳과 방식은 세 가지를 견줬습니다.
+토큰을 저장하는 곳과 방식은 세 가지를 비교했습니다.
 
 - **방안 1 (쿠키에 `HttpOnly` 속성)**: 쿠키 옵션에 `httpOnly: true`를 추가합니다. 브라우저는 `session` 쿠키를 요청에 포함합니다. 페이지의 스크립트는 `document.cookie`를 통해 `session` 쿠키를 읽을 수 없습니다.
-- **방안 2 (`localStorage`에 저장)**: Next.js 서버가 토큰을 response body로 보내고, 페이지의 스크립트가 `localStorage.setItem`으로 저장한 뒤 요청마다 헤더에 넣어 보냅니다. 토큰을 쿠키가 아닌 곳에 저장하는 방식을 견주려고 넣은 방안이고, 고르지 않을 방안입니다(CWE-922, 민감 정보의 안전하지 않은 저장).
+- **방안 2 (`localStorage`에 저장)**: Next.js 서버가 토큰을 response body로 보내고, 페이지의 스크립트가 `localStorage.setItem`으로 저장한 뒤 요청마다 헤더에 넣어 보냅니다. 토큰을 쿠키가 아닌 곳에 저장하는 방식을 비교하려고 넣은 방안이고, 고르지 않을 방안입니다(CWE-922, 민감 정보의 안전하지 않은 저장).
 - **방안 3 (린트 규칙으로 금지)**: oxlint의 `no-restricted-globals`(`localStorage`, `sessionStorage`)와 `no-restricted-properties`(`document.cookie`, `window.localStorage`)로, 브라우저에서 실행되는 코드가 토큰을 읽거나 저장하는 코드를 CI에서 거부합니다. 방안 1과 함께 적용합니다.
 
 ```mermaid

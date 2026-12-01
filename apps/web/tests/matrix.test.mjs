@@ -84,3 +84,16 @@ test('인가(ABAC): Next.js 서버는 instructor가 다른 강사가 담당하�
 test('인가(ABAC): Next.js 서버는 admin이 다른 사용자의 신청을 조회하면 200으로 응답함', async () => {
   assert.equal((await get('/api/enrollments/e2', await login('admin1'))).status, 200);
 });
+
+// 수강생 명단 화면(GET /courses/:id/enrollments). 화면은 API가 거부하면 상태 코드 200으로 "403 접근 권한 없음"을 보여 준다.
+test('인증과 인가(ABAC): Next.js 서버는 인증되지 않은 사용자가 수강생 명단 화면을 요청하면 /login으로 이동시키고, 학생이나 다른 강의를 담당하는 강사가 요청하면 "403 접근 권한 없음"을 포함한 응답을 보냄', async () => {
+  const anonymous = await fetch(`${BASE}/courses/c1/enrollments`, { redirect: 'manual' });
+  assert.equal(anonymous.status, 307);
+  assert.equal(new URL(anonymous.headers.get('location')).pathname, '/login');
+  for (const username of ['student1', 'instructor2']) {
+    const html = await (await get('/courses/c1/enrollments', await login(username))).text();
+    assert.ok(html.includes('403 접근 권한 없음'), `${username}이 받은 화면에 "403 접근 권한 없음"이 없음`);
+  }
+  const allowed = await (await get('/courses/c1/enrollments', await login('instructor1'))).text();
+  assert.ok(allowed.includes('수강생 명단') && !allowed.includes('403 접근 권한 없음'), 'instructor1이 받은 화면에 수강생 명단이 없음');
+});
