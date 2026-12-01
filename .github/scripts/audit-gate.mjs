@@ -28,9 +28,9 @@ function runAudit() {
 
 const report = JSON.parse(runAudit());
 if (report.error || !report.vulnerabilities) {
-  console.error('npm audit 결과를 읽지 못했습니다. 판단할 수 없으므로 실패로 처리합니다.');
+  console.error('npm audit 결과를 읽는 데 실패했습니다. high 이상 권고가 있는지 확인할 수 없으므로 이 단계를 실패로 처리합니다.');
   console.error(JSON.stringify(report.error ?? report).slice(0, 500));
-  summarize(['**실패**: npm audit 결과를 읽지 못했습니다. 판단할 수 없으므로 실패로 처리합니다.']);
+  summarize(['**실패**: npm audit 결과를 읽는 데 실패했습니다. high 이상 권고가 있는지 확인할 수 없으므로 이 단계를 실패로 처리합니다.']);
   process.exit(1);
 }
 
@@ -57,7 +57,7 @@ for (const a of advisories.values()) counts[a.severity] = (counts[a.severity] ??
 console.log(`권고 ${advisories.size}건 ${JSON.stringify(counts)} · 게이트 대상(high 이상) ${gated.length}건 · 예외 ${exceptions.length}건`);
 
 for (const a of unexpected) console.error(`✖ 예외 목록에 없는 ${a.severity} 권고: ${a.id} (${a.package}) ${a.title}`);
-for (const e of expired) console.error(`✖ 만료된 예외: ${e.id} (${e.package}) 만료일 ${e.expires} — 다시 판단이 필요합니다`);
+for (const e of expired) console.error(`✖ 만료된 예외: ${e.id} (${e.package}) 만료일 ${e.expires} — 패키지를 올리거나, 예외 목록의 사유와 만료일을 다시 적어야 합니다`);
 for (const e of stale) console.warn(`△ 더 이상 보고되지 않는 예외: ${e.id} — 목록에서 지우세요`);
 
 const failed = unexpected.length > 0 || expired.length > 0;
