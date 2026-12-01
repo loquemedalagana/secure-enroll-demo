@@ -161,6 +161,8 @@
 | patched 버전 | 고친 버전, fixed 버전 | 공개된 취약점을 고친 버전입니다. GitHub Advisory Database의 권고 페이지가 "Patched versions"라고 적습니다. 문서에서 처음 나올 때 "patched 버전(취약점을 고친 버전)"이라고 뜻을 함께 적습니다 |
 | 메모 입력 칸 | 메모 칸, 메모 필드 | 신청하는 화면(Next.js 서버의 `GET /enrollments/new`)에서 메모를 입력하는 곳입니다. "필드"는 request body 안의 항목에 씁니다 |
 | 허용 목록(allow-list) | 화이트리스트, 화이트 리스트 | 허용할 것을 미리 적어 둔 목록입니다. 목록에 없는 것은 제거하거나 거부합니다. 문서마다 처음 한 번은 "허용 목록(allow-list, 화이트리스트)"이라고 쓰고, 그다음부터는 "허용 목록"이라고 씁니다. 코드의 이름(`MEMO_ALLOWLIST`, `ValidationPipe`의 `whitelist` 옵션)은 그대로 적습니다 |
+| HTML sanitization, sanitize하다 | 살균, 무해화, 정제 | HTML 문자열에서 스크립트를 실행할 수 있는 태그와 속성을 제거하고, 허용한 태그를 남기는 일입니다. 영문 그대로 씁니다. "메모를 sanitize한 뒤에 `dangerouslySetInnerHTML`로 출력합니다" |
+| same-origin policy | 동일 출처 정책 | 영문 그대로 씁니다 |
 
 - 표준 용어는 풀어 쓰지 않습니다: 시행 지점(PEP), 판단(PE), RBAC, ABAC, IDOR, request body.
 - 영문으로 쓰는 개발 용어는 한자어로 옮기지 않고 영문 그대로 씁니다: raw 쿼리, mock, request body, prepared statement. 문장을 고칠 때 옮긴 말이 남아 있으면 문장과 함께 고칩니다.
