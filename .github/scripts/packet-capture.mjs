@@ -20,7 +20,7 @@
 // 그래서 pcap 파일은 임시 폴더에만 저장하고, 실패한 경우에도 끝나기 전에 삭제한다. 커밋하거나 CI에서 artifact로 올리지 않는다.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,6 +119,9 @@ class CookieJar {
 const pcapDir = mkdtempSync(join(tmpdir(), 'packet-capture-'));
 const values = { password: PASSWORD, access: new Set(), refresh: new Set() };
 let failed = false;
+// GitHub Actions의 Summary에 쓸 표의 행이다. 횟수와 판정만 넣고, 값은 넣지 않는다.
+const summaryRows = [];
+let errorMessage = '';
 removeContainers();
 try {
   docker(['network', 'create', NET]);
@@ -197,14 +200,35 @@ try {
       const ok = expect === undefined || (expect === '0회' ? count === 0 : count >= 1);
       if (!ok) failed = true;
       console.log(`  ${name}: ${count}회${expect ? ` (기대: ${expect}, ${ok ? '통과' : '실패'})` : ' (횟수만 출력)'}`);
+      summaryRows.push(`| ${segment.label} | ${name} | ${count}회 | ${expect ?? '횟수만 출력'} | ${expect ? (ok ? '통과' : '실패') : '-'} |`);
     }
   }
 } catch (error) {
   failed = true;
+  errorMessage = error.message;
   console.error(error.message);
 } finally {
   removeContainers();
   rmSync(pcapDir, { recursive: true, force: true });
   console.log(`\npcap 파일을 저장한 임시 폴더를 삭제했습니다: ${existsSync(pcapDir) ? '아니요' : '예'}`);
+}
+
+// GitHub Actions에서 실행하면 결과 표를 job의 Summary에 쓴다. 로컬에서는 GITHUB_STEP_SUMMARY가 없으므로 쓰지 않는다.
+if (process.env.GITHUB_STEP_SUMMARY) {
+  appendFileSync(
+    process.env.GITHUB_STEP_SUMMARY,
+    [
+      '### 패킷 캡처',
+      '',
+      failed ? `**실패**: ${errorMessage || '기대한 결과와 다른 항목이 있습니다.'}` : '두 구간의 결과가 모두 기대한 결과와 같습니다.',
+      '',
+      '패킷에 값이 포함된 횟수입니다. 값은 출력하지 않습니다. 구간을 암호화하지 않았으므로 구간 2에서는 비밀번호, access token, refresh token이 평문으로 보입니다.',
+      '',
+      '| 구간 | 값 | 포함된 횟수 | 기대한 결과 | 판정 |',
+      '|---|---|---|---|---|',
+      ...summaryRows,
+      '',
+    ].join('\n'),
+  );
 }
 process.exit(failed ? 1 : 0);
