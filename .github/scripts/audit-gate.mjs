@@ -65,7 +65,7 @@ const failed = unexpected.length > 0 || expired.length > 0;
 const nextExpiry = exceptions.filter((e) => advisories.has(e.id)).map((e) => e.expires).sort()[0];
 const order = ['critical', 'high', 'moderate', 'low', 'info'];
 summarize([
-  failed ? '**실패**: 예외 목록에 없는 high 이상 권고가 있거나, 만료된 예외가 있습니다.' : 'high 이상 권고가 모두 유효한 예외로 관리되고 있습니다.',
+  failed ? '**실패**: 예외 목록에 없는 high 이상 권고가 있거나, 만료된 예외가 있습니다.' : 'high 이상 권고는 모두 예외 목록에 있고, 목록에 적은 날짜가 아직 지나지 않았습니다.',
   '',
   '| 항목 | 건수 |',
   '|---|---|',
@@ -82,4 +82,4 @@ summarize([
 ]);
 
 if (failed) process.exit(1);
-console.log('✔ high 이상 권고가 모두 유효한 예외로 관리되고 있습니다.');
+console.log('✔ high 이상 권고는 모두 예외 목록에 있고, 목록에 적은 날짜가 아직 지나지 않았습니다.');
