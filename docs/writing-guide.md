@@ -164,6 +164,10 @@
 | HTML sanitization, sanitize하다 | 살균, 무해화, 정제 | HTML 문자열에서 스크립트를 실행할 수 있는 태그와 속성을 제거하고, 허용한 태그를 남기는 일입니다. 영문 그대로 씁니다. "메모를 sanitize한 뒤에 `dangerouslySetInnerHTML`로 출력합니다" |
 | same-origin policy | 동일 출처 정책 | 영문 그대로 씁니다 |
 | 저장형 XSS | 크로스 사이트 스크립팅 | 문서마다 처음 한 번은 "저장형 XSS(stored XSS)"라고 씁니다. "크로스 사이트 스크립팅"은 분류의 CWE-79 이름에만 적고, 본문에는 "XSS"라고 씁니다 |
+| 출력 인코딩, 인코딩하다 | 이스케이프 | 값을 HTML에 출력하기 전에 `<`를 `&lt;`로 바꾸는 일입니다. 문서마다 처음 한 번은 "출력 인코딩(output encoding)"이라고 쓰고, React 문서의 말(escape)을 함께 적습니다. `docs/diagnosis/defect-6.md`의 "이스케이프"는 SQL의 말이므로 그대로 둡니다 |
+| `dangerouslySetInnerHTML` | `dangerouslySetInnerHTML` prop | 코드의 이름 그대로 적습니다. 문장에 명사가 필요하면 "`dangerouslySetInnerHTML` 속성"이라고 씁니다 |
+| CSP | | 문서마다 처음 한 번은 "CSP(Content Security Policy, 콘텐츠 보안 정책)"라고 쓰고, 그다음부터는 "CSP"라고 씁니다. 헤더는 "`Content-Security-Policy` 헤더"라고 씁니다 |
+| preflight 요청 | CORS 사전 요청 | 브라우저가 일부 cross-origin 요청을 보내기 전에 서버에 먼저 보내는 `OPTIONS` 요청입니다. CORS가 정한 절차입니다. 문서마다 처음 한 번은 "preflight 요청(브라우저가 일부 cross-origin 요청을 보내기 전에 서버에 먼저 보내는 `OPTIONS` 요청)"이라고 뜻을 함께 적습니다 |
 | CSRF token | CSRF 토큰 | access token, refresh token과 같이 token의 이름은 영문 그대로 씁니다 |
 | 컬럼 | 열 | DB 테이블의 column입니다. DB를 말하는 문장에는 항상 "컬럼"이라고 씁니다. "`enrollments` 테이블의 `memo` 컬럼"이라고 씁니다. DB의 row는 "행"이라고 씁니다. "열"은 문서의 표에만 씁니다 |
 
