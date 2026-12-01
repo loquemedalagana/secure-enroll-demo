@@ -155,8 +155,8 @@
 | 재사용 탐지, refresh token 재사용 탐지(reuse detection) | 재사용 감지 | 폐기된 refresh token이 포함된 `POST /auth/refresh` 요청을 API에서 알아내는 일입니다. 폐기된 refresh token이 속한 refresh token family에 폐기되지 않고 만료되지 않은 행이 있으면, API에서는 `userId`가 같은 행을 모두 폐기하고 401로 응답합니다. 이름은 Okta와 Auth0 문서의 "reuse detection"에서 가져왔습니다. 만료되었지만 폐기되지 않은 refresh token이 포함된 요청에는 재사용 탐지를 하지 않고, API에서 401로 응답합니다 |
 | 유예 시간(grace period) | 허용 시간, 겹치는 시간 | refresh token을 교체한 직후, 이전 refresh token이 포함된 요청을 받아도 재사용 탐지를 하지 않고 처리하는 정해 둔 시간입니다. Okta는 "grace period", Auth0는 "Rotation Overlap Period"라고 부릅니다. API에서는 유예 시간을 두지 않기로 했습니다(`docs/decisions.md`의 채택하지 않은 대안) |
 | 로그아웃하다, 로그아웃 | 로그오프, 사인아웃 | 사용자가 로그아웃 버튼을 눌러 Next.js 서버에 `POST /api/logout`을 보내는 일입니다. Next.js 서버에서 API에 `POST /auth/logout`을 보내면 API에서 refresh token을 폐기합니다. 그다음 Next.js 서버에서 `Max-Age=0`인 `Set-Cookie` 헤더로 `session` 쿠키와 `refresh` 쿠키를 지웁니다. 이미 발급한 access token은 만료될 때까지 유효합니다 |
-| 세미나 신청 서비스가 아닌 사이트의 페이지에서 시작된 요청 | 다른 사이트에서 시작된 요청, 교차 사이트 요청 | cross-site를 옮긴 말입니다. 브라우저가 쿠키의 `SameSite` 속성을 적용할 때 비교하는 단위가 사이트입니다 |
-| `Origin` 헤더의 주소가 `Host` 헤더의 주소와 다른 요청 | 다른 출처의 요청, 교차 출처 요청 | cross-origin을 옮긴 말입니다. 로그인 CSRF 방어가 비교하는 단위가 출처입니다. `apps/web/tests/login.test.mjs`의 테스트 이름이 쓰는 말입니다 |
+| cross-site 요청 | 다른 사이트에서 시작된 요청, 교차 사이트 요청 | 요청을 보낸 페이지의 사이트가 요청을 받는 서버의 사이트와 다른 요청입니다. 사이트는 프로토콜과 도메인으로 정해지고, 포트는 포함하지 않습니다. 브라우저는 쿠키의 `SameSite` 속성을 사이트 단위로 적용합니다. 문서마다 처음 한 번은 "cross-site 요청(세미나 신청 서비스가 아닌 사이트의 페이지에서 시작된 요청)"이라고 뜻을 함께 적습니다 |
+| cross-origin 요청 | 다른 출처의 요청, 교차 출처 요청 | 요청을 보낸 페이지의 origin이 요청을 받는 서버의 origin과 다른 요청입니다. origin은 프로토콜, 호스트, 포트로 정해집니다. Next.js 서버의 CSRF 방어는 origin 단위로 비교합니다. 문서마다 처음 한 번은 "cross-origin 요청(`Origin` 헤더의 주소가 `Host` 헤더의 주소와 다른 요청)"이라고 뜻을 함께 적습니다. 테스트의 이름에는 "`Host` 헤더의 주소와 다른 곳에서 온 … 요청"이라고 씁니다 |
 | rich text editor 라이브러리 | 리치 텍스트 편집기 라이브러리, rich text 편집기 라이브러리 | 글자에 굵게, 링크 같은 서식을 넣어 입력하는 화면을 만드는 라이브러리입니다(예: Quill). 영문 그대로 쓰고, 뒤에 "라이브러리"를 붙입니다 |
 | patched 버전 | 고친 버전, fixed 버전 | 공개된 취약점을 고친 버전입니다. GitHub Advisory Database의 권고 페이지가 "Patched versions"라고 적습니다. 문서에서 처음 나올 때 "patched 버전(취약점을 고친 버전)"이라고 뜻을 함께 적습니다 |
 | 메모 입력 칸 | 메모 칸, 메모 필드 | 신청하는 화면(Next.js 서버의 `GET /enrollments/new`)에서 메모를 입력하는 곳입니다. "필드"는 request body 안의 항목에 씁니다 |
