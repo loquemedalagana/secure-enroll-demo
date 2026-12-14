@@ -164,3 +164,116 @@ node .github/scripts/defects/defect-5-attacker.mjs e1
 ![결함 상태의 Network 탭: <img>가 보낸 cancel 요청의 Request Headers에 Cookie 헤더가 없음](images/defect-5-image-request-defect.png)
 
 ![결함 상태의 Network 탭: 링크를 눌러 보낸 cancel 요청의 Request Headers에 Cookie 헤더가 있음](images/defect-5-link-request-defect.png)
+
+## 3. 원인
+
+### 3.1 원인 코드
+
+Next.js 서버는 신청 취소를 GET 요청으로 받습니다. Route Handler는 [`apps/web/app/api/enrollments/[id]/cancel/route.ts` 8~13행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/%5Bid%5D/cancel/route.ts#L8-L13)에 있습니다.
+
+```ts
+export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const session = await getSession();
+  if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+
+  const cancelled = await requestApi(`/enrollments/${encodeURIComponent(params.id)}`, { method: 'DELETE', token: session.token });
+  if (cancelled.status === 204) return NextResponse.redirect(new URL('/enrollments', req.url));
+```
+
+8행은 함수를 `GET`이라는 이름으로 export합니다. Next.js는 Route Handler 파일이 export한 함수의 이름을 HTTP 메서드로 씁니다. 9~10행은 `getSession()`이 `null`을 반환하면 401로 응답합니다. 12행은 API에 `DELETE /enrollments/:id` 요청을 보냅니다. 8~12행에는 `Origin` 헤더나 `Content-Type` 헤더를 확인하는 코드가 없습니다.
+
+내 신청 내역 화면은 취소를 링크로 만듭니다([`apps/web/app/enrollments/page.tsx` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/enrollments/page.tsx#L29)).
+
+```tsx
+            <a href={`/api/enrollments/${e.id}/cancel`}>취소</a>
+```
+
+공격자가 만든 사이트의 페이지에도 주소가 `http://localhost:3000/api/enrollments/e1/cancel`인 링크를 둘 수 있습니다. 브라우저는 링크를 눌러 보내는 요청에 `SameSite=Lax` 쿠키를 넣습니다(2절의 브라우저에서 확인).
+
+### 3.2 값이 어디에서 오는가
+
+| 값 | 어디에서 오는가 | 공격자가 정할 수 있는가 |
+|---|---|---|
+| HTTP 메서드 | 브라우저. 브라우저는 링크를 눌러 보내는 요청을 GET으로 보냅니다 | 정할 수 있습니다. 공격자는 본인이 만든 사이트의 페이지에 링크를 둡니다 |
+| 신청 id | 요청의 URL. Route Handler는 12행의 `params.id`로 읽습니다 | 정할 수 있습니다. 공격자는 링크의 주소에 신청 id를 적습니다. 담당 강사는 API의 `GET /courses/c1/enrollments` 응답에서 신청 id를 조회할 수 있습니다 |
+| access token | student1의 브라우저에 저장된 `session` 쿠키. `getSession()`은 [`apps/web/lib/auth.ts` 13행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/auth.ts#L13)의 `cookies().get(SESSION_COOKIE)?.value`로 읽습니다 | 정할 수 없습니다. 공격자는 access token을 읽지 못합니다. student1의 브라우저가 `session` 쿠키를 요청에 넣습니다 |
+| 취소를 요청한 사용자 | API. API는 access token으로 사용자를 정합니다. `getSession()`은 [`apps/web/lib/auth.ts` 15행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/auth.ts#L15)에서 API에 `GET /auth/me` 요청을 보냅니다 | 정할 수 없습니다. 사용자는 student1입니다 |
+
+공격자는 HTTP 메서드와 신청 id를 정하고, student1의 브라우저는 access token을 넣습니다. Next.js 서버가 받은 요청에는 취소에 필요한 값이 모두 있습니다.
+
+API의 판단에는 결함이 없습니다. API의 `DELETE /enrollments/:id`는 `@Authorize('enrollment:cancel', { resource: 'enrollment' })`로 인가를 확인합니다([`apps/api/src/enrollments/enrollments.controller.ts` 45행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/enrollments/enrollments.controller.ts#L45)). `enrollment:cancel` 규칙은 [`apps/api/src/authz/policy.ts` 44~48행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/authz/policy.ts#L44-L48)에 있습니다.
+
+```ts
+    case 'enrollment:cancel':
+      // 취소는 신청자와 관리자만 한다. 담당 강사는 조회만 할 수 있다.
+      if (user.role === 'admin') return true;
+      if (!resource) return false;
+      return user.role === 'student' && resource.ownerId === user.id;
+```
+
+student1의 access token으로 보낸 요청에서 `user.role === 'student' && resource.ownerId === user.id`는 `true`입니다. API는 Next.js 서버가 보낸 `DELETE /enrollments/e1` 요청만 받으므로, student1이 공격자가 만든 사이트의 링크를 눌렀는지를 알 수 없습니다.
+
+### 3.3 신청과 취소의 차이
+
+Next.js 서버는 신청을 `POST /api/enrollments`로 받습니다. 신청과 취소는 모두 DB의 데이터를 바꾸는 요청입니다.
+
+```mermaid
+flowchart TB
+  subgraph post["신청: POST /api/enrollments"]
+    direction TB
+    p1["Next.js 서버가<br/>요청을 받음"] --> p2{"Content-Type 헤더가<br/>application/json인가"}
+    p2 -- "아니요" --> p3["415로 응답함"]
+    p2 -- "예" --> p4{"Origin 헤더가 없거나<br/>Origin 헤더의 host가<br/>Host 헤더와 같은가"}
+    p4 -- "아니요" --> p5["403으로 응답함"]
+    p4 -- "예" --> p6["session 쿠키의 access token으로<br/>API에 신청 요청을 보냄"]
+  end
+  subgraph get["취소: GET /api/enrollments/:id/cancel"]
+    direction TB
+    g1["Next.js 서버가<br/>요청을 받음"] --> g2["Content-Type 헤더와 Origin 헤더를<br/>확인하지 않음"]
+    g2 --> g3["session 쿠키의 access token으로<br/>API에 취소 요청을 보냄"]
+  end
+
+  classDef danger fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  classDef neutral fill:#f6f8fa,stroke:#57606a,color:#24292f
+  class g2 danger
+  class p1,p2,p3,p4,p5,p6,g1,g3 neutral
+  style post fill:none,stroke:#57606a
+  style get fill:none,stroke:#57606a
+```
+
+- 빨간색 상자는 결함 5 때문에 생기는 단계를 나타냅니다.
+- "신청" 상자는 [`apps/web/app/api/enrollments/route.ts` 17~18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/route.ts#L17-L18)이 하는 일입니다. 17행은 `rejectByContentType(req) ?? rejectByOrigin(req)`이고, 두 함수는 [`apps/web/lib/csrf.ts` 16~27행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/csrf.ts#L16-L27)에 있습니다.
+- "취소" 상자는 `cancel/route.ts` 8~12행이 하는 일입니다.
+
+신청에는 CSRF 방어가 세 가지 있습니다.
+
+| CSRF 방어 | 신청 (`POST /api/enrollments`) | 취소 (`GET /api/enrollments/:id/cancel`) |
+|---|---|---|
+| `SameSite=Lax` 쿠키 | cross-site POST 요청에는 쿠키가 포함되지 않습니다 | 링크를 눌러 보내는 GET 요청에는 쿠키가 포함됩니다 |
+| `Content-Type` 헤더 확인 | `rejectByContentType(req)`가 `application/json`이 아닌 요청에 415로 응답합니다 | 확인하지 않습니다 |
+| `Origin` 헤더 확인 | `rejectByOrigin(req)`가 `new URL(origin).host === req.headers.get('host')`가 `false`인 요청에 403으로 응답합니다 | 확인하지 않습니다 |
+
+취소를 GET 요청으로 받는 한, `Origin` 헤더 확인을 추가해도 링크를 눌러 보내는 요청을 거부할 수 없습니다. 2절의 캡처에서 링크를 눌러 보낸 요청의 Request Headers에는 `Origin` 헤더가 없습니다. `rejectByOrigin(req)`는 `Origin` 헤더가 없는 요청을 거부하지 않습니다([`apps/web/lib/csrf.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/csrf.ts#L6)의 `if (!origin) return true;`). 그래서 원인은 `Origin` 헤더 확인이 없는 것이 아니라, Next.js 서버가 신청 취소를 GET 요청으로 받는 것입니다.
+
+### 3.4 결함이 있으면 실패하는 테스트
+
+`apps/web/tests/cancel.test.mjs`를 추가했습니다([`468de85`](https://github.com/loquemedalagana/secure-enroll-demo/commit/468de85)). 테스트는 student5가 강의 `c4`를 신청한 뒤에 취소 요청을 보내고, 신청이 남아 있는지를 `GET /api/enrollments/:id`로 확인합니다. 테스트는 쿠키의 값을 assert의 메시지에 넣지 않습니다. 실패한 테스트의 출력에 쿠키의 값이 포함되지 않게 하기 위해서입니다.
+
+| 테스트 | 보내는 요청 | 개발 관점: 무엇을 확인하나 | 보안 관점: 무엇을 지키나 |
+|---|---|---|---|
+| 신청 취소 CSRF 방어: Next.js 서버는 GET /api/enrollments/:id/cancel 요청만으로 신청을 취소하지 않음 | student5의 쿠키를 넣은 `GET /api/enrollments/:id/cancel` | 응답이 404 또는 405이고, 신청을 조회한 응답이 200인지 | 신청의 무결성. 링크를 눌러 보내는 GET 요청으로 신청이 취소되지 않는가 |
+| 신청 취소: Next.js 서버는 본인의 DELETE /api/enrollments/:id 요청에 204로 응답하고 신청을 취소함 | student5의 쿠키와 `Origin: http://127.0.0.1:3196`을 넣은 `DELETE /api/enrollments/:id` | 응답이 204이고, 신청을 조회한 응답이 404인지 | 가용성. 결함을 고친 뒤에도 학생이 본인의 신청을 취소할 수 있는가 |
+| 신청 취소 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음 | student5의 쿠키와 `Origin: https://evil.example`을 넣은 `DELETE /api/enrollments/:id` | 응답이 403이고, 신청을 조회한 응답이 200인지 | 신청의 무결성. 세미나 신청 서비스가 아닌 사이트의 페이지가 보낸 DELETE 요청으로 신청이 취소되지 않는가 |
+
+결함 태그(`v2-defect-5`)의 코드에서 `node --test tests/cancel.test.mjs`를 실행하면 3건이 모두 실패합니다.
+
+```
+✖ 신청 취소 CSRF 방어: Next.js 서버는 GET /api/enrollments/:id/cancel 요청만으로 신청을 취소하지 않음
+    GET 취소 요청의 상태 코드가 307임
+✖ 신청 취소: Next.js 서버는 본인의 DELETE /api/enrollments/:id 요청에 204로 응답하고 신청을 취소함
+    405 !== 204
+✖ 신청 취소 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음
+    405 !== 403
+```
+
+첫째 테스트는 결함 5가 있어서 실패합니다. Next.js 서버가 `GET /api/enrollments/:id/cancel` 요청에 307로 응답했습니다. 둘째 테스트와 셋째 테스트는 결함 태그의 코드에 `DELETE /api/enrollments/:id`가 없어서 실패합니다. Next.js 서버는 405로 응답했습니다. `DELETE /api/enrollments/:id`는 수정 커밋에서 추가했고, 4절에 있습니다.
