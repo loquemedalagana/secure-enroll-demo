@@ -26,7 +26,7 @@ async function createAs(userId) {
   if (res.status === 201 && body?.id) created.push(body.id);
   return { status: res.status, owner: res.status === 201 ? body?.userId : undefined };
 }
-const describe = ({ status, owner }) => (owner ? `상태 ${status} · ${owner}의 이름으로 신청됨` : `상태 ${status} · 신청되지 않음`);
+const describe = ({ status, owner }) => (owner ? `상태 코드 ${status} · ${owner}의 이름으로 신청됨` : `상태 코드 ${status} · 신청되지 않음`);
 
 const before = await countOf(student2);
 const asStudent2 = await createAs('u2');

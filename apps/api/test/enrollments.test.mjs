@@ -60,3 +60,14 @@ test('전체 신청 목록: API는 관리자의 요청에 200과 신청 3건으�
   assert.equal(res.status, 200);
   assert.deepEqual(await ids(res), ['e1', 'e2', 'e3']);
 });
+
+test('신청 조회: API는 내 신청 목록, 신청 한 건, 전체 신청 목록을 조회하는 요청이 있으면 memo를 포함하지 않은 응답을 보냄', async () => {
+  const responses = [
+    await (await get('/enrollments', auth.student1)).json(),
+    [await (await get('/enrollments/e1', auth.student1)).json()],
+    await (await get('/admin/enrollments', auth.admin1)).json(),
+  ];
+  for (const rows of responses) {
+    for (const row of rows) assert.ok(!('memo' in row), `응답의 키: ${Object.keys(row).join(', ')}`);
+  }
+});

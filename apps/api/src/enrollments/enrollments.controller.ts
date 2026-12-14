@@ -25,7 +25,7 @@ export class EnrollmentsController {
   @Authorize('enrollment:create')
   @Header('Cache-Control', 'no-store')
   create(@CurrentUser() user: AuthUser, @Body() body: CreateEnrollmentDto): Promise<EnrollmentView> {
-    return this.enrollments.create(user.id, body.courseId, body.phone);
+    return this.enrollments.create(user.id, body.courseId, body.phone, body.memo);
   }
 
   // 신청 한 건을 조회한다. 신청자, 그 강의의 담당 강사, 관리자만 조회할 수 있고, 인가 Guard가 can()을 호출해 판단한다.

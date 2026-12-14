@@ -42,6 +42,7 @@ try {
   );
   // 기존 행을 모두 삭제하고 시드의 행을 다시 추가한다. 트랜잭션 하나로 실행하므로, 중간에 실패하면 DB는 실행 전의 상태로 남는다.
   await prisma.$transaction([
+    prisma.refreshToken.deleteMany(),
     prisma.enrollment.deleteMany(),
     prisma.course.deleteMany(),
     prisma.user.deleteMany(),

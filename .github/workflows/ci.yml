@@ -129,6 +129,39 @@ jobs:
         run: node ../../.github/scripts/test-summary.mjs "API 테스트" "$RUNNER_TEMP/test-output.txt"
 
   # 앱마다 lock 파일과 예외 목록이 따로 있다.
+  # 패킷 캡처: 도커 네트워크에 DB, API, Next.js 서버 컨테이너를 띄우고, 구간 2(Next.js 서버와 API 사이)와 구간 3(API와 DB 사이)의 패킷을 캡처한다.
+  # 비밀번호, access token, refresh token이 포함된 횟수를 세고, 기대한 결과와 다르면 실패한다. 기대한 결과는 스크립트의 첫 주석에 있다.
+  # pcap 파일에는 access token, refresh token, 비밀번호, 전화번호 값이 포함되므로 스크립트가 끝나기 전에 삭제한다. artifact로 올리지 않는다.
+  packet-capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      # 의존성의 설치 스크립트는 실행하지 않는다(api job과 같다). 마이그레이션과 시드는 스크립트가 DB 컨테이너를 띄운 뒤에 실행한다.
+      - name: API 빌드
+        working-directory: apps/api
+        run: |
+          npm ci --ignore-scripts
+          npm run db:generate
+          npm run build
+      - name: 웹 빌드
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+      - name: 패킷을 캡처해 비밀번호와 토큰이 평문으로 노출된 횟수를 셈
+        run: node .github/scripts/packet-capture.mjs
+
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
