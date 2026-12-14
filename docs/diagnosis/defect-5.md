@@ -21,7 +21,7 @@ sequenceDiagram
 
   Note over B: student1이 세미나 신청 서비스에 로그인함<br/>브라우저에 session 쿠키와 refresh 쿠키가 있음
   P-->>B: student1이 링크를 누름<br/>링크의 주소: …/api/enrollments/e1/cancel
-  rect rgb(252, 235, 235)
+  rect rgba(207, 34, 46, 0.25)
     B->>W: GET /api/enrollments/e1/cancel<br/>session 쿠키와 refresh 쿠키를 포함함 (SameSite=Lax)
   end
   W->>A: GET /auth/me<br/>Authorization: Bearer <access token>
