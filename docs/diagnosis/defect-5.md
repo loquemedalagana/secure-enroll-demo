@@ -169,7 +169,7 @@ node .github/scripts/defects/defect-5-attacker.mjs e1
 
 ### 3.1 원인 코드
 
-Next.js 서버는 신청 취소를 GET 요청으로 받습니다. Route Handler는 [`apps/web/app/api/enrollments/[id]/cancel/route.ts` 8~13행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/%5Bid%5D/cancel/route.ts#L8-L13)에 있습니다.
+Next.js 서버는 신청 취소를 GET 요청으로 받습니다. Route Handler는 [`apps/web/app/api/enrollments/[id]/cancel/route.ts` 8\~13행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/%5Bid%5D/cancel/route.ts#L8-L13)에 있습니다.
 
 ```ts
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -180,7 +180,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   if (cancelled.status === 204) return NextResponse.redirect(new URL('/enrollments', req.url));
 ```
 
-8행은 함수를 `GET`이라는 이름으로 export합니다. Next.js는 Route Handler 파일이 export한 함수의 이름을 HTTP 메서드로 씁니다. 9~10행은 `getSession()`이 `null`을 반환하면 401로 응답합니다. 12행은 API에 `DELETE /enrollments/:id` 요청을 보냅니다. 8~12행에는 `Origin` 헤더나 `Content-Type` 헤더를 확인하는 코드가 없습니다.
+8행은 함수를 `GET`이라는 이름으로 export합니다. Next.js는 Route Handler 파일이 export한 함수의 이름을 HTTP 메서드로 씁니다. 9\~10행은 `getSession()`이 `null`을 반환하면 401로 응답합니다. 12행은 API에 `DELETE /enrollments/:id` 요청을 보냅니다. 8\~12행에는 `Origin` 헤더나 `Content-Type` 헤더를 확인하는 코드가 없습니다.
 
 내 신청 내역 화면은 취소를 링크로 만듭니다([`apps/web/app/enrollments/page.tsx` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/enrollments/page.tsx#L29)).
 
@@ -201,7 +201,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 
 공격자는 HTTP 메서드와 신청 id를 정하고, student1의 브라우저는 access token을 넣습니다. Next.js 서버가 받은 요청에는 취소에 필요한 값이 모두 있습니다.
 
-API의 판단에는 결함이 없습니다. API의 `DELETE /enrollments/:id`는 `@Authorize('enrollment:cancel', { resource: 'enrollment' })`로 인가를 확인합니다([`apps/api/src/enrollments/enrollments.controller.ts` 45행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/enrollments/enrollments.controller.ts#L45)). `enrollment:cancel` 규칙은 [`apps/api/src/authz/policy.ts` 44~48행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/authz/policy.ts#L44-L48)에 있습니다.
+API의 판단에는 결함이 없습니다. API의 `DELETE /enrollments/:id`는 `@Authorize('enrollment:cancel', { resource: 'enrollment' })`로 인가를 확인합니다([`apps/api/src/enrollments/enrollments.controller.ts` 45행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/enrollments/enrollments.controller.ts#L45)). `enrollment:cancel` 규칙은 [`apps/api/src/authz/policy.ts` 44\~48행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/authz/policy.ts#L44-L48)에 있습니다.
 
 ```ts
     case 'enrollment:cancel':
@@ -242,8 +242,8 @@ flowchart TB
 ```
 
 - 빨간색 상자는 결함 5 때문에 생기는 단계를 나타냅니다.
-- "신청" 상자는 [`apps/web/app/api/enrollments/route.ts` 17~18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/route.ts#L17-L18)이 하는 일입니다. 17행은 `rejectByContentType(req) ?? rejectByOrigin(req)`이고, 두 함수는 [`apps/web/lib/csrf.ts` 16~27행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/csrf.ts#L16-L27)에 있습니다.
-- "취소" 상자는 `cancel/route.ts` 8~12행이 하는 일입니다.
+- "신청" 상자는 [`apps/web/app/api/enrollments/route.ts` 17\~18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/route.ts#L17-L18)이 하는 일입니다. 17행은 `rejectByContentType(req) ?? rejectByOrigin(req)`이고, 두 함수는 [`apps/web/lib/csrf.ts` 16\~27행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/csrf.ts#L16-L27)에 있습니다.
+- "취소" 상자는 `cancel/route.ts` 8\~12행이 하는 일입니다.
 
 신청에는 CSRF 방어가 세 가지 있습니다.
 
