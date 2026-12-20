@@ -277,3 +277,121 @@ flowchart TB
 ```
 
 첫째 테스트는 결함 5가 있어서 실패합니다. Next.js 서버가 `GET /api/enrollments/:id/cancel` 요청에 307로 응답했습니다. 둘째 테스트와 셋째 테스트는 결함 태그의 코드에 `DELETE /api/enrollments/:id`가 없어서 실패합니다. Next.js 서버는 405로 응답했습니다. `DELETE /api/enrollments/:id`는 수정 커밋에서 추가했고, 4절에 있습니다.
+
+## 4. 조치
+
+### 4.1 조치 방안 비교
+
+방안은 다섯 가지를 비교했습니다.
+
+- **방안 1 (신청 취소를 DELETE로 받음)**: `GET /api/enrollments/:id/cancel`을 없애고 신청 취소를 `DELETE /api/enrollments/:id`로 받습니다. 브라우저는 링크를 눌러 보내는 요청을 GET으로 보내므로, 공격자가 만든 사이트의 링크로는 DELETE 요청을 보낼 수 없습니다.
+- **방안 2 (`Origin` 헤더 확인)**: `DELETE /api/enrollments/:id`에서 `rejectByOrigin(req)`를 호출합니다. `Origin` 헤더의 host가 `Host` 헤더와 다른 요청에 403으로 응답합니다. 방안 1과 함께 적용합니다.
+- **방안 3 (`Sec-Fetch-Site` 헤더 확인)**: `Sec-Fetch-Site` 헤더의 값이 `cross-site`인 요청을 거부합니다. 2절의 표에서 링크를 눌러 보낸 요청의 `Sec-Fetch-Site` 헤더는 `cross-site`입니다.
+- **방안 4 (`SameSite=Strict`)**: `session` 쿠키와 `refresh` 쿠키를 `SameSite=Strict`로 설정합니다. 신청 취소는 GET 요청으로 그대로 받습니다.
+- **방안 5 (CSRF token)**: API가 로그인할 때 CSRF token을 발급합니다. 내 신청 내역 화면의 취소 버튼은 CSRF token을 `X-CSRF-Token` 헤더에 넣어 보냅니다. 공격자가 만든 사이트의 페이지는 CSRF token을 읽을 수 없으므로 `X-CSRF-Token` 헤더에 넣을 값을 알 수 없습니다.
+
+방안 5는 CSRF token을 비교하는 곳에 따라 두 방식으로 나뉩니다.
+
+- **방식 A**: API의 `DELETE /enrollments/:id`가 `X-CSRF-Token` 헤더를 직접 비교합니다.
+- **방식 B**: Next.js 서버가 API의 `POST /auth/verify-csrf`로 CSRF token을 확인한 뒤에 API에 `DELETE /enrollments/:id` 요청을 보냅니다. API의 `DELETE /enrollments/:id`는 바꾸지 않습니다.
+
+```mermaid
+flowchart TB
+  subgraph a["결함 상태: GET /api/enrollments/:id/cancel"]
+    direction TB
+    a1["Next.js 서버가<br/>요청을 받음"] --> a2["Origin 헤더와 CSRF token을<br/>확인하지 않음"]
+    a2 --> a3["API에 취소 요청을 보냄"]
+  end
+  subgraph b["수정 상태: DELETE /api/enrollments/:id"]
+    direction TB
+    b1["Next.js 서버가<br/>요청을 받음"] --> b2{"Origin 헤더가 없거나<br/>Origin 헤더의 host가<br/>Host 헤더와 같은가"}
+    b2 -- "아니요" --> b3["403으로 응답함"]
+    b2 -- "예" --> b4{"X-CSRF-Token 헤더의 값이<br/>로그인할 때 받은<br/>CSRF token과 같은가"}
+    b4 -- "아니요" --> b5["403으로 응답함"]
+    b4 -- "예" --> b6["API에 취소 요청을 보냄"]
+  end
+
+  classDef safe fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef danger fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  classDef neutral fill:#f6f8fa,stroke:#57606a,color:#24292f
+  class a2 danger
+  class b2,b4 safe
+  class a1,a3,b1,b3,b5,b6 neutral
+  style a fill:none,stroke:#57606a
+  style b fill:none,stroke:#57606a
+```
+
+- 빨간색 상자는 결함 5 때문에 생기는 단계를 나타냅니다.
+- 초록색 상자는 수정 상태에서 추가한 확인을 나타냅니다. 위의 초록색 상자는 방안 2이고, 아래의 초록색 상자는 방안 5(방식 B)입니다.
+- "수정 상태" 상자의 요청은 DELETE 요청입니다(방안 1). 수정 상태에서 Next.js 서버는 `GET /api/enrollments/:id/cancel` 요청에 404로 응답합니다.
+
+#### 실제로 바꿔 본 결과
+
+| 확인 | 결함 상태 | 방안 1과 방안 2 | 방안 4 (`SameSite=Strict`) | 방안 5 (방식 B) | 방식 A |
+|---|---|---|---|---|---|
+| 커밋 | [`183b405`](https://github.com/loquemedalagana/secure-enroll-demo/commit/183b405) | [`b0e180e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b0e180e) | [`2fd3b27`](https://github.com/loquemedalagana/secure-enroll-demo/commit/2fd3b27) (측정 커밋) | [`9749d9a`](https://github.com/loquemedalagana/secure-enroll-demo/commit/9749d9a), [`bc0f5f5`](https://github.com/loquemedalagana/secure-enroll-demo/commit/bc0f5f5), [`b7c8e15`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b7c8e15) | [`45d5dd0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/45d5dd0) (측정 커밋) |
+| Next.js 서버가 신청 취소를 받는 메서드 | GET | DELETE | GET | DELETE | DELETE |
+| 재현 스크립트 판정 | 취약 | 양호 | 취약 | 양호 | 실행하지 않음 |
+| 웹 테스트 (`npm test`) | 27건 중 3건 실패 | 27건 통과 | 실행하지 않음 | 30건 통과 | 실행하지 않음 |
+| API 테스트 (`npm test`) | 바꾸지 않음 | 바꾸지 않음 | 바꾸지 않음 | 166건 통과 | 166건 중 5건 실패 |
+| 브라우저에서 링크를 눌러 보낸 요청 | 쿠키가 포함되고 신청이 취소됨 (2절) | 5절에 있음 | 확인하지 않음 | 5절에 있음 | 확인하지 않음 |
+| 바꾸는 양 | | 파일 4개, 추가 37행과 삭제 20행 | 파일 1개, 1행 | 커밋 3개, 추가 287행과 삭제 30행 | 파일 2개, 추가 16행과 삭제 3행 |
+
+재현 스크립트 판정과 테스트 건수는 2026-11-30에 로컬에서 실행한 결과이고, 각 커밋의 메시지에 적었습니다.
+
+방안 4는 결함 상태의 코드에 커밋 하나([`2fd3b27`](https://github.com/loquemedalagana/secure-enroll-demo/commit/2fd3b27))로 적용해 측정했습니다. [`apps/web/lib/session.ts` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2fd3b27/apps/web/lib/session.ts#L29)의 `sameSite: 'lax'`를 `sameSite: 'strict'`로 바꿨습니다. 재현 스크립트의 판정은 취약 그대로입니다. 재현 스크립트는 쿠키를 요청에 직접 넣으므로 `SameSite` 속성의 영향을 받지 않습니다. 브라우저가 `SameSite=Strict` 쿠키를 링크를 눌러 보내는 요청에 넣는지는 브라우저에서 확인하지 않았습니다. 방안 4의 코드는 커밋 [`a7d2d4e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a7d2d4e)에서 되돌렸습니다.
+
+방식 A는 방안 5(방식 B)를 적용한 코드에 커밋 하나([`45d5dd0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/45d5dd0))로 적용해 측정했습니다. API의 `DELETE /enrollments/:id`가 `X-CSRF-Token` 헤더가 없는 요청에 403으로 응답하게 바꿨습니다. API 테스트는 166건 중 5건이 실패했습니다. 실패한 테스트 가운데 3건은 `Authorization` 헤더만 넣어 `DELETE /enrollments/:id` 요청을 보내는 테스트입니다. `Authorization` 헤더만 넣는 요청은 쿠키를 쓰지 않으므로 CSRF가 성립하지 않습니다. 나머지 2건(신청 생성 테스트)이 실패한 이유는 확인하지 않았습니다. 방식 A의 코드는 커밋 [`9fd30f0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/9fd30f0)에서 되돌렸습니다.
+
+**고른 것**: 방안 1, 방안 2, 방안 5(방식 B)를 적용합니다. 수정 태그 `v2-fix-5`는 방안 1과 방안 2를 적용한 커밋을 가리킵니다. 방안 5는 수정 태그 뒤의 커밋 세 개로 적용했습니다.
+
+**이유**: 결함의 원인은 Next.js 서버가 신청 취소를 GET 요청으로 받는 것이고, 방안 1은 원인을 없앱니다. 방안 2의 `rejectByOrigin(req)`는 `Origin` 헤더가 없는 요청을 거부하지 않습니다([`apps/web/lib/csrf.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/lib/csrf.ts#L6)의 `if (!origin) return true;`). 방안 5는 `X-CSRF-Token` 헤더가 없는 요청을 거부하므로, `Origin` 헤더가 없는 DELETE 요청도 CSRF token이 없으면 거부합니다.
+
+**채택하지 않은 대안**:
+
+- **방안 3 (`Sec-Fetch-Site` 헤더 확인)**: 적용해 보지 않았습니다. 재현 스크립트와 테스트는 Node.js의 `fetch`로 요청을 보내고, `Sec-Fetch-Site` 헤더를 넣지 않습니다.
+- **방안 4 (`SameSite=Strict`)**: 재현 스크립트의 판정이 바뀌지 않았고, 브라우저에서는 확인하지 않았습니다. 방안 4는 Next.js 서버가 신청 취소를 GET 요청으로 받는 원인을 그대로 둡니다.
+- **방식 A**: API가 `Authorization` 헤더만 넣은 요청도 거부합니다. 방식 B는 쿠키를 쓰는 요청을 받는 Next.js 서버에서만 CSRF token을 확인합니다.
+
+**감수하는 것**:
+
+- 수정 태그 `v2-fix-5`의 코드는 `Origin` 헤더가 없는 DELETE 요청이 세미나 신청 서비스의 화면에서 시작된 요청인지를 확인하지 않습니다. 방안 5를 적용한 커밋([`b7c8e15`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b7c8e15))부터 확인합니다.
+- Next.js 서버는 CSRF token을 `csrf` 쿠키에 둡니다. OWASP CSRF Prevention Cheat Sheet는 synchronizer token pattern에서 CSRF token을 쿠키로 전송하지 말라고 적습니다. 이 설계에서 API는 `csrf` 쿠키의 값을 비교하지 않고, `X-CSRF-Token` 헤더의 값의 해시를 DB의 `csrfTokenHash`와 비교합니다. `csrf` 쿠키는 `HttpOnly`이므로 페이지의 스크립트가 `document.cookie`를 통해 읽을 수 없습니다.
+- CSRF token은 로그인 한 번에 한 개이고, refresh token을 교체해도 바뀌지 않습니다.
+- 미들웨어는 GET 요청에서도 refresh token을 교체합니다([`apps/web/middleware.ts` 13행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/middleware.ts#L13)). 방안 1은 신청 취소에만 적용했습니다.
+
+### 4.2 적용한 조치
+
+방안 1과 방안 2를 커밋 하나([`b0e180e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b0e180e))로 적용했습니다. 태그 `v2-fix-5`는 `b0e180e`를 가리킵니다.
+
+```diff
++export async function DELETE(req: Request, { params }: { params: { id: string } }) {
++  const rejected = rejectByOrigin(req);
++  if (rejected) return rejected;
++
++  const session = await getSession();
++  if (!session) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
++
++  // 취소할 수 있는지는 API가 판단한다.
++  const cancelled = await requestApi(`/enrollments/${encodeURIComponent(params.id)}`, { method: 'DELETE', token: session.token });
++  if (cancelled.status === 204) return new NextResponse(null, { status: 204 });
+```
+
+| 파일 | 바꾼 것 |
+|---|---|
+| `apps/web/app/api/enrollments/[id]/cancel/route.ts` | 파일을 지웠습니다. Next.js 서버는 `GET /api/enrollments/:id/cancel` 요청에 404로 응답합니다 |
+| [`apps/web/app/api/enrollments/[id]/route.ts` 28\~42행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/app/api/enrollments/%5Bid%5D/route.ts#L28-L42) | `DELETE`를 추가했습니다. 29행의 `rejectByOrigin(req)`를 32행의 `getSession()`보다 먼저 호출합니다 |
+| [`apps/web/app/enrollments/cancel-button.tsx` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/app/enrollments/cancel-button.tsx#L6) | 취소 버튼을 추가했습니다. 취소 버튼은 `fetch(..., { method: 'DELETE' })`로 요청을 보냅니다 |
+| [`apps/web/app/enrollments/page.tsx` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/app/enrollments/page.tsx#L29) | 취소 링크를 `<CancelButton id={e.id} />`로 바꿨습니다 |
+
+`DELETE`에서는 `rejectByContentType(req)`를 호출하지 않습니다. request body가 없는 DELETE 요청에는 `Content-Type` 헤더가 없습니다.
+
+방안 5(방식 B)는 수정 태그 뒤의 커밋 세 개로 적용했습니다.
+
+| 커밋 | 바꾼 것 |
+|---|---|
+| [`9749d9a`](https://github.com/loquemedalagana/secure-enroll-demo/commit/9749d9a) | API는 `POST /auth/login`에 응답하면서 CSRF token을 발급하고, DB의 `refresh_tokens` 테이블에는 SHA-256 해시(`csrfTokenHash`)만 저장합니다 |
+| [`bc0f5f5`](https://github.com/loquemedalagana/secure-enroll-demo/commit/bc0f5f5) | API에 `POST /auth/verify-csrf`를 추가했습니다. API는 `where: { userId, csrfTokenHash: hashCsrfToken(csrfToken), revokedAt: null, expiresAt: { gt: new Date() } }`인 행이 있으면 204로, 없으면 403으로 응답합니다([`apps/api/src/auth/auth.service.ts` 119\~125행](https://github.com/loquemedalagana/secure-enroll-demo/blob/bc0f5f5/apps/api/src/auth/auth.service.ts#L119-L125)) |
+| [`b7c8e15`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b7c8e15) | Next.js 서버는 CSRF token을 `csrf` 쿠키에 두고([`apps/web/lib/session.ts` 38\~40행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/lib/session.ts#L38-L40)), 내 신청 내역 화면의 HTML에 넣습니다([`apps/web/app/enrollments/page.tsx` 24행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/app/enrollments/page.tsx#L24)). 취소 버튼은 `headers: { 'x-csrf-token': csrfToken }`을 넣어 요청을 보냅니다([`apps/web/app/enrollments/cancel-button.tsx` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/app/enrollments/cancel-button.tsx#L6)). `DELETE /api/enrollments/:id`와 `POST /api/enrollments`는 `rejectByCsrfToken(req, session.token)`을 호출합니다([`apps/web/lib/csrf.ts` 33\~41행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/lib/csrf.ts#L33-L41)) |
+
+CI 실행 기록은 5절에 있습니다.
