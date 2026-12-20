@@ -334,12 +334,12 @@ flowchart TB
 | 재현 스크립트 판정 | 취약 | 양호 | 취약 | 양호 | 실행하지 않음 |
 | 웹 테스트 (`npm test`) | 27건 중 3건 실패 | 27건 통과 | 실행하지 않음 | 30건 통과 | 실행하지 않음 |
 | API 테스트 (`npm test`) | 바꾸지 않음 | 바꾸지 않음 | 바꾸지 않음 | 166건 통과 | 166건 중 5건 실패 |
-| 브라우저에서 링크를 눌러 보낸 요청 | 쿠키가 포함되고 신청이 취소됨 (2절) | 5절에 있음 | 확인하지 않음 | 5절에 있음 | 확인하지 않음 |
+| 브라우저에서 링크를 눌러 보낸 요청 | 쿠키가 포함되고 신청이 취소됨 (2절) | 5절에 있음 | 쿠키가 포함되지 않고 신청이 취소되지 않음 (401) | 5절에 있음 | 확인하지 않음 |
 | 바꾸는 양 | | 파일 4개, 추가 37행과 삭제 20행 | 파일 1개, 1행 | 커밋 3개, 추가 287행과 삭제 30행 | 파일 2개, 추가 16행과 삭제 3행 |
 
 재현 스크립트 판정과 테스트 건수는 2026-11-30에 로컬에서 실행한 결과이고, 각 커밋의 메시지에 적었습니다.
 
-방안 4는 결함 상태의 코드에 커밋 하나([`2fd3b27`](https://github.com/loquemedalagana/secure-enroll-demo/commit/2fd3b27))로 적용해 측정했습니다. [`apps/web/lib/session.ts` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2fd3b27/apps/web/lib/session.ts#L29)의 `sameSite: 'lax'`를 `sameSite: 'strict'`로 바꿨습니다. 재현 스크립트의 판정은 취약 그대로입니다. 재현 스크립트는 쿠키를 요청에 직접 넣으므로 `SameSite` 속성의 영향을 받지 않습니다. 브라우저가 `SameSite=Strict` 쿠키를 링크를 눌러 보내는 요청에 넣는지는 브라우저에서 확인하지 않았습니다. 방안 4의 코드는 커밋 [`a7d2d4e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a7d2d4e)에서 되돌렸습니다.
+방안 4는 결함 상태의 코드에 커밋 하나([`2fd3b27`](https://github.com/loquemedalagana/secure-enroll-demo/commit/2fd3b27))로 적용해 측정했습니다. [`apps/web/lib/session.ts` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2fd3b27/apps/web/lib/session.ts#L29)의 `sameSite: 'lax'`를 `sameSite: 'strict'`로 바꿨습니다. 재현 스크립트의 판정은 취약 그대로입니다. 재현 스크립트는 쿠키를 요청에 직접 넣으므로 `SameSite` 속성의 영향을 받지 않습니다. 브라우저에서 확인한 결과(2026-12-20, Chrome 158)는 다릅니다. 공격자가 만든 페이지의 링크를 눌러 보낸 요청에 쿠키가 포함되지 않았고, Next.js 서버는 401로 응답했습니다. 신청 `e1`은 취소되지 않았습니다. 방안 4의 코드는 커밋 [`a7d2d4e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a7d2d4e)에서 되돌렸습니다.
 
 방식 A는 방안 5(방식 B)를 적용한 코드에 커밋 하나([`45d5dd0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/45d5dd0))로 적용해 측정했습니다. API의 `DELETE /enrollments/:id`가 `X-CSRF-Token` 헤더가 없는 요청에 403으로 응답하게 바꿨습니다. API 테스트는 166건 중 5건이 실패했습니다. 실패한 테스트 가운데 3건은 `Authorization` 헤더만 넣어 `DELETE /enrollments/:id` 요청을 보내는 테스트입니다. `Authorization` 헤더만 넣는 요청은 쿠키를 쓰지 않으므로 CSRF가 성립하지 않습니다. 나머지 2건(신청 생성 테스트)이 실패한 이유는 확인하지 않았습니다. 방식 A의 코드는 커밋 [`9fd30f0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/9fd30f0)에서 되돌렸습니다.
 
@@ -350,7 +350,7 @@ flowchart TB
 **채택하지 않은 대안**:
 
 - **방안 3 (`Sec-Fetch-Site` 헤더 확인)**: 적용해 보지 않았습니다. 재현 스크립트와 테스트는 Node.js의 `fetch`로 요청을 보내고, `Sec-Fetch-Site` 헤더를 넣지 않습니다.
-- **방안 4 (`SameSite=Strict`)**: 재현 스크립트의 판정이 바뀌지 않았고, 브라우저에서는 확인하지 않았습니다. 방안 4는 Next.js 서버가 신청 취소를 GET 요청으로 받는 원인을 그대로 둡니다.
+- **방안 4 (`SameSite=Strict`)**: 브라우저에서는 링크를 눌러 보낸 요청에 쿠키가 포함되지 않아 신청이 취소되지 않았습니다. 그러나 방안 4는 Next.js 서버가 신청 취소를 GET 요청으로 받는 원인을 그대로 둡니다. 재현 스크립트의 판정도 바뀌지 않았습니다.
 - **방식 A**: API가 `Authorization` 헤더만 넣은 요청도 거부합니다. 방식 B는 쿠키를 쓰는 요청을 받는 Next.js 서버에서만 CSRF token을 확인합니다.
 
 **감수하는 것**:
