@@ -160,6 +160,7 @@
 | rich text editor 라이브러리 | 리치 텍스트 편집기 라이브러리, rich text 편집기 라이브러리 | 글자에 굵게, 링크 같은 서식을 넣어 입력하는 화면을 만드는 라이브러리입니다(예: Quill). 영문 그대로 쓰고, 뒤에 "라이브러리"를 붙입니다 |
 | patched 버전 | 고친 버전, fixed 버전 | 공개된 취약점을 고친 버전입니다. GitHub Advisory Database의 권고 페이지가 "Patched versions"라고 적습니다. 문서에서 처음 나올 때 "patched 버전(취약점을 고친 버전)"이라고 뜻을 함께 적습니다 |
 | 메모 입력 칸 | 메모 칸, 메모 필드 | 신청하는 화면(Next.js 서버의 `GET /enrollments/new`)에서 메모를 입력하는 곳입니다. "필드"는 request body 안의 항목에 씁니다 |
+| 메모가 출력된 칸 | 메모 칸 | 수강생 명단 화면(Next.js 서버의 `GET /courses/:id/enrollments`)의 표에서 신청 메모가 출력되는 칸입니다. 신청하는 화면의 "메모 입력 칸"과 구분합니다 |
 | 허용 목록(allow-list) | 화이트리스트, 화이트 리스트 | 허용할 것을 미리 적어 둔 목록입니다. 목록에 없는 것은 제거하거나 거부합니다. 문서마다 처음 한 번은 "허용 목록(allow-list, 화이트리스트)"이라고 쓰고, 그다음부터는 "허용 목록"이라고 씁니다. 코드의 이름(`MEMO_ALLOWLIST`, `ValidationPipe`의 `whitelist` 옵션)은 그대로 적습니다 |
 | HTML sanitization, sanitize하다 | 살균, 무해화, 정제 | HTML 문자열에서 스크립트를 실행할 수 있는 태그와 속성을 제거하고, 허용한 태그를 남기는 일입니다. 영문 그대로 씁니다. "메모를 sanitize한 뒤에 `dangerouslySetInnerHTML`로 출력합니다" |
 | same-origin policy | 동일 출처 정책 | 영문 그대로 씁니다 |
