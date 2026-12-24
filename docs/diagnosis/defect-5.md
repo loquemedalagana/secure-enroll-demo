@@ -361,6 +361,8 @@ flowchart TB
 
 방안 4는 결함 상태의 코드에 커밋 하나([`2fd3b27`](https://github.com/loquemedalagana/secure-enroll-demo/commit/2fd3b27))로 적용해 측정했습니다. [`apps/web/lib/session.ts` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2fd3b27/apps/web/lib/session.ts#L29)의 `sameSite: 'lax'`를 `sameSite: 'strict'`로 바꿨습니다. 재현 스크립트의 판정은 취약 그대로입니다. 재현 스크립트는 쿠키를 요청에 직접 넣으므로 `SameSite` 속성의 영향을 받지 않습니다. 브라우저에서 확인한 결과(2026-12-20, Chrome 158)는 다릅니다. 공격자가 만든 페이지의 링크를 눌러 보낸 요청에 쿠키가 포함되지 않았고, Next.js 서버는 401로 응답했습니다. 신청 `e1`은 취소되지 않았습니다. 방안 4의 코드는 커밋 [`a7d2d4e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a7d2d4e)에서 되돌렸습니다.
 
+![방안 4를 적용한 상태의 Network 탭: 링크를 눌러 보낸 cancel 요청의 Request Headers에 Cookie 헤더가 없고, 화면에 {"error":"unauthorized"}가 나옴](images/defect-5-link-request-strict.png)
+
 방식 A는 방안 5(방식 B)를 적용한 코드에 커밋 하나([`45d5dd0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/45d5dd0))로 적용해 측정했습니다. API의 `DELETE /enrollments/:id`가 `X-CSRF-Token` 헤더가 없는 요청에 403으로 응답하게 바꿨습니다. API 테스트는 166건 중 5건이 실패했습니다. 실패한 테스트 가운데 3건은 `Authorization` 헤더만 넣어 `DELETE /enrollments/:id` 요청을 보내는 테스트입니다. `Authorization` 헤더만 넣는 요청은 쿠키를 쓰지 않으므로 CSRF가 성립하지 않습니다. 나머지 2건(신청 생성 테스트)이 실패한 이유는 확인하지 않았습니다. 방식 A의 코드는 커밋 [`9fd30f0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/9fd30f0)에서 되돌렸습니다.
 
 **고른 것**: 방안 1, 방안 2, 방안 5(방식 B)를 적용합니다. 수정 태그 `v2-fix-5`는 방안 1과 방안 2를 적용한 커밋을 가리킵니다. 방안 5는 수정 태그 뒤의 커밋 세 개로 적용했습니다.
@@ -374,6 +376,8 @@ flowchart TB
 - **방식 A**: API가 `Authorization` 헤더만 넣은 요청도 거부합니다. 방식 B는 쿠키를 쓰는 요청을 받는 Next.js 서버에서만 CSRF token을 확인합니다.
 - **HMAC으로 서명한 double-submit cookie**: Next.js 서버에 서명 키가 있어야 합니다. 서명 키(`TOKEN_SECRET`)는 API에만 있습니다([`docs/decisions.md`의 "2. 토큰은 API가 발급하고 검증한다"](../decisions.md#2-토큰은-api가-발급하고-검증한다)). 방안 5(방식 B)는 Next.js 서버에 서명 키를 두지 않습니다.
 - **POST와 폼**: 결함 태그의 코드에서 바꾸는 양은 가장 적습니다. 그러나 Next.js 서버가 신청 취소를 받는 메서드(POST)가 API의 메서드(`DELETE /enrollments/:id`)와 달라집니다. 공격자가 만든 페이지의 폼이 보낸 `POST /api/enrollments/e1/cancel` 요청은 브라우저에서 확인했습니다(2026-12-25, Chrome 158, 방안 1, 방안 2, 방안 5를 적용한 코드). 요청에 `Cookie` 헤더가 없었고, `Origin` 헤더는 `http://127.0.0.1:4812`, `Sec-Fetch-Site` 헤더는 `cross-site`였습니다. Next.js 서버는 401로 응답했습니다.
+
+![수정 상태의 Network 탭: 공격자가 만든 페이지의 폼이 보낸 POST 요청의 Request Headers에 Cookie 헤더가 없고 Origin 헤더가 있음](images/defect-5-form-post-fix.png)
 
 **감수하는 것**:
 
