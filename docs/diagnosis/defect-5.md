@@ -253,6 +253,8 @@ flowchart TB
 | `Content-Type` 헤더 확인 | `rejectByContentType(req)`가 `application/json`이 아닌 요청에 415로 응답합니다 | 확인하지 않습니다 |
 | `Origin` 헤더 확인 | `rejectByOrigin(req)`가 `new URL(origin).host === req.headers.get('host')`가 `false`인 요청에 403으로 응답합니다 | 확인하지 않습니다 |
 
+폼이 보낸 cross-site POST 요청에 쿠키가 포함되지 않는 것은 브라우저에서 확인했습니다. 결과는 4.1절의 "채택하지 않은 대안"에 있습니다.
+
 취소를 GET 요청으로 받는 한, `Origin` 헤더 확인을 추가해도 링크를 눌러 보내는 요청을 거부할 수 없습니다. 2절의 캡처에서 링크를 눌러 보낸 요청의 Request Headers에는 `Origin` 헤더가 없습니다. `rejectByOrigin(req)`는 `Origin` 헤더가 없는 요청을 거부하지 않습니다([`apps/web/lib/csrf.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/csrf.ts#L6)의 `if (!origin) return true;`). 그래서 원인은 `Origin` 헤더 확인이 없는 것이 아니라, Next.js 서버가 신청 취소를 GET 요청으로 받는 것입니다.
 
 ### 3.4 결함이 있으면 실패하는 테스트
@@ -278,6 +280,19 @@ flowchart TB
 
 첫째 테스트는 결함 5가 있어서 실패합니다. Next.js 서버가 `GET /api/enrollments/:id/cancel` 요청에 307로 응답했습니다. 둘째 테스트와 셋째 테스트는 결함 태그의 코드에 `DELETE /api/enrollments/:id`가 없어서 실패합니다. Next.js 서버는 405로 응답했습니다. `DELETE /api/enrollments/:id`는 수정 커밋에서 추가했고, 4절에 있습니다.
 
+### 3.5 보안 관점: 접근통제 구성 요소로 본 결함
+
+| 구성 요소 | 이 결함에서 | 코드에서 확인하는 곳 |
+|---|---|---|
+| 주체 | 정상으로 동작합니다. Next.js 서버는 `session` 쿠키의 access token을 `Authorization` 헤더에 넣어 API에 보내고, 인증 Guard가 access token을 검증하고 `req.user = user`를 실행합니다 | [`apps/web/lib/auth.ts` 13\~15행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/auth.ts#L13-L15), [`apps/api/src/auth/auth.guard.ts` 26\~29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/auth/auth.guard.ts#L26-L29) |
+| 시행 (PEP) | 정상으로 동작합니다. API는 토큰 없는 요청에 401로, `can()`이 `false`를 반환한 요청에 403으로 응답합니다 | [`apps/api/src/auth/auth.guard.ts` 27행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/auth/auth.guard.ts#L27), [`apps/api/src/authz/authz.guard.ts` 62행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/authz/authz.guard.ts#L62) |
+| 판단 (PE) | 정상으로 동작합니다. `can()`은 `enrollment:cancel`을 `user.role === 'admin'`이거나 `user.role === 'student' && resource.ownerId === user.id`인 요청에 허용합니다 | [`apps/api/src/authz/policy.ts` 44\~48행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/authz/policy.ts#L44-L48) |
+| 요청이 시작된 곳 | **Next.js 서버는 신청 취소를 GET 요청으로 받고, 요청이 세미나 신청 서비스의 화면에서 시작됐는지를 확인하지 않습니다. 이 부분이 결함이고, 그 결과 공격자가 만든 사이트의 링크로 학생의 신청을 학생의 권한으로 취소할 수 있는 취약점(CSRF)이 생깁니다** | [`apps/web/app/api/enrollments/[id]/cancel/route.ts` 8\~12행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/%5Bid%5D/cancel/route.ts#L8-L12) |
+
+결함 8에서는 판단이 끝난 뒤에 핸들러가 신청자를 request body의 `userId`로 정했습니다. 결함 5에서는 주체, 시행, 판단이 모두 정상으로 동작합니다. API가 받는 access token은 신청자인 학생의 access token이고, `can()`은 신청자의 취소 요청을 허용합니다. 요청을 시작한 곳이 공격자가 만든 사이트의 페이지라는 사실은 주체, 시행, 판단의 입력에 없습니다.
+
+제로 트러스트의 원칙으로 보면, 결함 상태의 Next.js 서버는 주체를 요청마다 검증하지만, 쿠키가 포함된 요청은 학생이 보낸 요청이라고 확인하지 않고 신뢰합니다.
+
 ## 4. 조치
 
 ### 4.1 조치 방안 비교
@@ -294,6 +309,11 @@ flowchart TB
 
 - **방식 A**: API의 `DELETE /enrollments/:id`가 `X-CSRF-Token` 헤더를 직접 비교합니다.
 - **방식 B**: Next.js 서버가 API의 `POST /auth/verify-csrf`로 CSRF token을 확인한 뒤에 API에 `DELETE /enrollments/:id` 요청을 보냅니다. API의 `DELETE /enrollments/:id`는 바꾸지 않습니다.
+
+검토했지만 적용해 보지 않은 대안이 두 가지 더 있습니다.
+
+- **HMAC으로 서명한 double-submit cookie**: Next.js 서버가 CSRF token을 서명 키로 서명해 쿠키에 넣고, 요청의 `X-CSRF-Token` 헤더의 값을 쿠키의 값과 비교합니다. DB에는 CSRF token을 저장하지 않습니다.
+- **POST와 폼**: 신청 취소를 `POST /api/enrollments/:id/cancel`로 받고, 내 신청 내역 화면은 `<form method="post">`로 요청을 보냅니다.
 
 ```mermaid
 flowchart TB
@@ -352,6 +372,8 @@ flowchart TB
 - **방안 3 (`Sec-Fetch-Site` 헤더 확인)**: 적용해 보지 않았습니다. 재현 스크립트와 테스트는 Node.js의 `fetch`로 요청을 보내고, `Sec-Fetch-Site` 헤더를 넣지 않습니다.
 - **방안 4 (`SameSite=Strict`)**: 브라우저에서는 링크를 눌러 보낸 요청에 쿠키가 포함되지 않아 신청이 취소되지 않았습니다. 그러나 방안 4는 Next.js 서버가 신청 취소를 GET 요청으로 받는 원인을 그대로 둡니다. 재현 스크립트의 판정도 바뀌지 않았습니다.
 - **방식 A**: API가 `Authorization` 헤더만 넣은 요청도 거부합니다. 방식 B는 쿠키를 쓰는 요청을 받는 Next.js 서버에서만 CSRF token을 확인합니다.
+- **HMAC으로 서명한 double-submit cookie**: Next.js 서버에 서명 키가 있어야 합니다. 서명 키(`TOKEN_SECRET`)는 API에만 있습니다([`docs/decisions.md`의 "2. 토큰은 API가 발급하고 검증한다"](../decisions.md#2-토큰은-api가-발급하고-검증한다)). 방안 5(방식 B)는 Next.js 서버에 서명 키를 두지 않습니다.
+- **POST와 폼**: 결함 태그의 코드에서 바꾸는 양은 가장 적습니다. 그러나 Next.js 서버가 신청 취소를 받는 메서드(POST)가 API의 메서드(`DELETE /enrollments/:id`)와 달라집니다. 공격자가 만든 페이지의 폼이 보낸 `POST /api/enrollments/e1/cancel` 요청은 브라우저에서 확인했습니다(2026-12-25, Chrome 158, 방안 1, 방안 2, 방안 5를 적용한 코드). 요청에 `Cookie` 헤더가 없었고, `Origin` 헤더는 `http://127.0.0.1:4812`, `Sec-Fetch-Site` 헤더는 `cross-site`였습니다. Next.js 서버는 401로 응답했습니다.
 
 **감수하는 것**:
 
