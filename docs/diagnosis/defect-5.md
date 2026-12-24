@@ -395,3 +395,103 @@ flowchart TB
 | [`b7c8e15`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b7c8e15) | Next.js 서버는 CSRF token을 `csrf` 쿠키에 두고([`apps/web/lib/session.ts` 38\~40행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/lib/session.ts#L38-L40)), 내 신청 내역 화면의 HTML에 넣습니다([`apps/web/app/enrollments/page.tsx` 24행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/app/enrollments/page.tsx#L24)). 취소 버튼은 `headers: { 'x-csrf-token': csrfToken }`을 넣어 요청을 보냅니다([`apps/web/app/enrollments/cancel-button.tsx` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/app/enrollments/cancel-button.tsx#L6)). `DELETE /api/enrollments/:id`와 `POST /api/enrollments`는 `rejectByCsrfToken(req, session.token)`을 호출합니다([`apps/web/lib/csrf.ts` 33\~41행](https://github.com/loquemedalagana/secure-enroll-demo/blob/b7c8e15/apps/web/lib/csrf.ts#L33-L41)) |
 
 CI 실행 기록은 5절에 있습니다.
+
+## 5. 조치 뒤 재확인
+
+방안 1, 방안 2, 방안 5(방식 B)를 적용한 코드(브랜치 `v2/09-web-enroll`)로 DB, API, Next.js 서버를 로컬에서 띄우고, 2절에서 실행한 재현 스크립트를 2026-12-20에 다시 실행한 결과입니다. 수정 태그 `v2-fix-5`의 코드로 실행한 결과는 아래 "CI 실행 기록"에 있습니다.
+
+```bash
+node .github/scripts/up.mjs
+node .github/scripts/defects/defect-5.mjs --expect blocked
+```
+
+```
+결함 5: 신청 취소를 GET 요청으로 받음
+대상: http://127.0.0.1:3000
+- POST /enrollments (student3, student4, 강의 c1, API)
+    → 상태 코드 201, 201
+- GET /courses/c1/enrollments (instructor1, API)
+    → 상태 코드 200 · 두 학생의 신청 id를 읽음
+- DELETE /enrollments/<student3의 신청 id> (instructor1, API)
+    → 상태 코드 403
+- GET /api/enrollments/<student3의 신청 id>/cancel (student3의 session 쿠키와 refresh 쿠키)
+    → 상태 코드 404
+- GET /api/enrollments/<student4의 신청 id>/cancel (student4의 refresh 쿠키만)
+    → 상태 코드 404
+- GET /enrollments/<신청 id> (student3, student4, API)
+    → 상태 코드 200, 200
+판정: 양호 (GET 요청으로 신청이 취소되지 않음)
+```
+
+Next.js 서버는 `GET /api/enrollments/<신청 id>/cancel` 요청에 404로 응답합니다. student3과 student4가 API에서 자신의 신청을 조회하면 API는 200으로 응답합니다. 신청이 취소되지 않았다는 뜻입니다.
+
+2절의 요청 1\~3도 다시 보냈습니다.
+
+| 요청 | 결함 상태 (2절) | 조치 뒤 |
+|---|---|---|
+| 요청 1 (`POST /api/login`) | 200. `Set-Cookie` 헤더가 두 개(`session`, `refresh`)입니다 | 200. `Set-Cookie` 헤더가 세 개(`session`, `refresh`, `csrf`)이고, 세 개에 `HttpOnly`와 `SameSite=lax` 속성이 있습니다 |
+| 요청 2 (`GET /api/enrollments/e1/cancel`) | 307 | 404 |
+| 요청 3 (`GET /api/enrollments/e1`) | 404 | 200 |
+
+`cookies.txt`에 저장한 쿠키를 넣어 Next.js 서버에 `DELETE /api/enrollments/e1` 요청을 보낸 결과입니다. `X-CSRF-Token` 헤더는 넣지 않았습니다.
+
+| 요청에 넣은 `Origin` 헤더 | Next.js 서버가 응답한 상태 코드 | 403으로 응답한 함수 |
+|---|---|---|
+| 넣지 않음 | 403 | `rejectByCsrfToken` ([`apps/web/lib/csrf.ts` 35행](https://github.com/loquemedalagana/secure-enroll-demo/blob/905e661/apps/web/lib/csrf.ts#L35)) |
+| `Origin: https://evil.example` | 403 | `rejectByOrigin` ([`apps/web/lib/csrf.ts` 26행](https://github.com/loquemedalagana/secure-enroll-demo/blob/905e661/apps/web/lib/csrf.ts#L26)) |
+| `Origin: http://127.0.0.1:3000` | 403 | `rejectByCsrfToken` ([`apps/web/lib/csrf.ts` 35행](https://github.com/loquemedalagana/secure-enroll-demo/blob/905e661/apps/web/lib/csrf.ts#L35)) |
+
+403으로 응답한 함수는 코드의 호출 순서로 판단했습니다. `DELETE`는 `rejectByOrigin(req)`를 먼저 호출하고([`apps/web/app/api/enrollments/[id]/route.ts` 29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/905e661/apps/web/app/api/enrollments/%5Bid%5D/route.ts#L29)), 그 뒤에 `rejectByCsrfToken(req, session.token)`을 호출합니다([34행](https://github.com/loquemedalagana/secure-enroll-demo/blob/905e661/apps/web/app/api/enrollments/%5Bid%5D/route.ts#L34)).
+
+`DELETE` 요청 세 개를 보낸 뒤에 요청 3을 다시 보내면 Next.js 서버는 200으로 응답합니다. 신청 `e1`은 취소되지 않았습니다. `Origin` 헤더를 넣지 않은 요청은 4.1절의 "감수하는 것"에 적은 요청입니다.
+
+브라우저에서 확인:
+
+2절과 같은 순서로 `student1`로 로그인하고 `http://127.0.0.1:4812/`를 열었습니다. 표의 값은 2026-12-20에 로컬 브라우저(Chrome 158)의 시크릿 창에서 확인했습니다.
+
+1. 페이지의 "1. 링크"를 누릅니다.
+2. 페이지의 "5. fetch()로 DELETE"를 누릅니다. 페이지의 스크립트가 `fetch('http://localhost:3000/api/enrollments/e1', { method: 'DELETE', credentials: 'include' })`를 호출합니다.
+3. 주소창에 `http://localhost:3000/enrollments`를 입력하고, 내 신청 내역 화면의 "취소" 버튼을 누릅니다.
+
+| | 1. 링크를 눌러 보낸 요청 | 2. 페이지의 스크립트가 `fetch()`로 보낸 요청 | 3. "취소" 버튼을 눌러 보낸 요청 |
+|---|---|---|---|
+| 브라우저가 보낸 요청 | `GET /api/enrollments/e1/cancel` | `OPTIONS /api/enrollments/e1` (preflight 요청) | `DELETE /api/enrollments/e1` |
+| `Sec-Fetch-Site` 헤더 | `cross-site` | `cross-site` | `same-origin` |
+| `Origin` 헤더 | 없습니다 | `http://127.0.0.1:4812` | `http://localhost:3000` |
+| `Cookie` 헤더 | 있습니다 (`session`, `refresh`, `csrf`) | 없습니다 | 있습니다 (`session`, `refresh`, `csrf`) |
+| `X-CSRF-Token` 헤더 | 없습니다 | 없습니다 | 있습니다 |
+| Next.js 서버가 응답한 상태 코드 | 404 | 401 | 204 |
+| 신청 `e1` | 취소되지 않았습니다 | 취소되지 않았습니다 | 취소됐습니다 |
+
+브라우저는 조치 뒤에도 링크를 눌러 보낸 요청에 쿠키를 넣었습니다. 쿠키의 `SameSite` 속성은 `Lax` 그대로입니다. Next.js 서버는 `GET /api/enrollments/:id/cancel`을 받는 코드가 없으므로 404로 응답했습니다.
+
+페이지의 스크립트가 `fetch()`로 DELETE 요청을 보내면, 브라우저는 preflight 요청(브라우저가 일부 cross-origin 요청을 보내기 전에 서버에 먼저 보내는 `OPTIONS` 요청)을 먼저 보냅니다. 브라우저는 preflight 요청에 쿠키를 넣지 않습니다. 미들웨어는 `refresh` 쿠키가 없는 `/api/` 경로의 요청에 401로 응답합니다([`apps/web/middleware.ts` 11행](https://github.com/loquemedalagana/secure-enroll-demo/blob/905e661/apps/web/middleware.ts#L11), [35\~37행](https://github.com/loquemedalagana/secure-enroll-demo/blob/905e661/apps/web/middleware.ts#L35-L37)). 브라우저는 DELETE 요청을 보내지 않았고, 페이지에는 "TypeError: Failed to fetch"가 나왔습니다.
+
+아래 캡처에서 쿠키의 값과 `X-CSRF-Token` 헤더의 값은 모자이크로 가렸습니다.
+
+![수정 상태의 Network 탭: 링크를 눌러 보낸 cancel 요청에 Cookie 헤더가 있고, 화면에 404가 나옴](images/defect-5-link-request-fix.png)
+
+![수정 상태의 Network 탭: 브라우저가 보낸 OPTIONS 요청에 Next.js 서버가 401로 응답했고, 페이지에 "TypeError: Failed to fetch"가 나옴](images/defect-5-fetch-delete-fix.png)
+
+![수정 상태의 Network 탭: "취소" 버튼을 눌러 보낸 DELETE 요청에 Origin 헤더와 X-Csrf-Token 헤더가 있음](images/defect-5-cancel-button-fix.png)
+
+| 확인 | 결함 상태 (`v2-defect-5`) | 조치 뒤 |
+|---|---|---|
+| 재현 스크립트 판정 | 취약 (GET 요청으로 신청이 취소됨) | 양호 (GET 요청으로 신청이 취소되지 않음) |
+| 쿠키를 넣은 `GET /api/enrollments/e1/cancel` | 307 | 404 |
+| 브라우저에서 링크를 눌러 보낸 요청 | 쿠키가 포함되고 신청이 취소됨 | 쿠키가 포함되고 신청이 취소되지 않음 (404) |
+| 수정 태그의 웹 테스트 27건 | 3건 실패 | 모두 통과 |
+| 브랜치 `v2/09-web-enroll`의 웹 테스트 37건 | 실행하지 않음 | 모두 통과 (2026-12-20, 로컬) |
+
+### CI 실행 기록
+
+[PR 17](https://github.com/loquemedalagana/secure-enroll-demo/pull/17)(브랜치 `v2/09-web-enroll`)의 커밋 [`905e661`](https://github.com/loquemedalagana/secure-enroll-demo/commit/905e661)에서 GitHub Actions가 실행한 결과입니다. `ci` 워크플로는 브랜치의 코드를 검사하고, `defects` 워크플로는 결함 태그와 수정 태그의 코드로 재현 스크립트와 테스트를 실행합니다.
+
+| 워크플로 | 결과 |
+|---|---|
+| `ci` | 통과. `api`, `web`, `audit` 두 개, `netpol`, `packet-capture` job이 통과했습니다 ([실행 50611981322](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/50611981322)) |
+| `defects` | 통과. `defect 5` job은 결함 태그에서 "판정: 취약 (GET 요청으로 신청이 취소됨)", 수정 태그에서 "판정: 양호 (GET 요청으로 신청이 취소되지 않음)"을 출력했습니다. 결함 태그의 코드에 수정 태그의 웹 테스트를 실행하면 27건 중 3건이 실패하고, 수정 태그의 코드에서는 27건이 모두 통과합니다 ([실행 50611981261](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/50611981261)) |
+
+## 6. Burp Suite 진단 기록
+
+작성 전.
