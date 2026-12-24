@@ -54,10 +54,10 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 - **이유**: 설치 스크립트는 패키지를 받는 순간 임의의 코드를 실행합니다. 설치 스크립트가 있는 패키지는 `prisma`와 `@prisma/engines` 둘이고, 실행하지 않아도 `prisma generate`, `prisma migrate deploy`가 동작하는 것을 확인했습니다.
 - **감수하는 것**: 설치 스크립트가 필요한 패키지를 추가하게 되면 이 결정을 다시 봐야 합니다.
 
-## 7. Prisma CLI의 하위 의존성 `effect`를 수정 버전으로 고정한다
+## 7. Prisma CLI의 하위 의존성 `effect`를 patched 버전으로 고정한다
 
 - **상황**: `prisma@7.10.1` → `@prisma/config@7.10.1`이 `effect@3.20.0`을 정확한 버전으로 요구하고, 이 버전에 high 권고(GHSA-7589-6fvf-x4pw, 정규식 서비스 거부)가 있습니다. 감사 게이트가 이를 잡았습니다.
-- **고른 것**: `package.json`의 `overrides`로 같은 메이저의 수정 버전 `effect@3.22.5`를 씁니다. 그 뒤 `prisma generate`, `prisma migrate deploy`, 테스트가 통과하는 것을 확인했습니다.
+- **고른 것**: `package.json`의 `overrides`로 같은 메이저의 patched 버전(취약점을 고친 버전) `effect@3.22.5`를 씁니다. 그 뒤 `prisma generate`, `prisma migrate deploy`, 테스트가 통과하는 것을 확인했습니다.
 - **채택하지 않은 대안**: 예외 목록에 사유와 만료일을 적고 통과시키기. `prisma`는 개발용 CLI이고 이 저장소의 설정 파일만 읽으므로 예외로 둘 근거는 있었지만, 고칠 수 있는 것은 고치는 쪽을 택했습니다.
 - **감수하는 것**: Prisma가 시험하지 않은 버전 조합입니다. Prisma가 의존성을 올리면 `overrides`를 지웁니다.
 
@@ -118,3 +118,12 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 - **이유**: 처리 순서(락, 조회, 삽입)가 코드에 그대로 보입니다. 신청 수를 한 곳에만 저장합니다. 락이 DB에 있어서 API 인스턴스가 여러 개여도 적용됩니다.
 - **확인**: 정원이 1명인 강의에 학생 4명이 동시에 신청하는 테스트를 10회 반복합니다(`apps/api/test/enrollments-write.test.mjs`). 매번 API는 요청 1건에 201로, 나머지 요청 3건에 409로 응답합니다. `FOR UPDATE`를 제거하면 이 테스트가 실패하는 것을 확인했습니다.
 - **감수하는 것**: 같은 강의에 온 요청은 한 번에 하나씩 처리합니다. 다른 강의에 온 요청은 기다리지 않습니다. 부하 테스트는 하지 않았습니다.
+
+## 12. Prisma CLI의 의존성 `mysql2`를 patched 버전으로 바꾼다
+
+- **상황**: `prisma@7.10.1`은 `mysql2`를 `3.24.4`로 고정합니다. `npm audit`은 `mysql2@3.24.4`에 high 권고 GHSA-f763-mv98-7rv9(SQL injection)를 보고합니다. 권고의 patched 버전은 `3.25.0`입니다. 예외 목록 `.github/audit-exceptions.api.json`에 GHSA-f763-mv98-7rv9가 없으므로 CI의 `audit (api)` job이 실패했습니다.
+- **고른 것**: `apps/api/package.json`의 `overrides`에 `"mysql2": "3.25.0"`을 추가했습니다(커밋 `214084c`). `prisma`는 `7.10.1`로 두었습니다. `overrides`를 추가한 뒤에 `npm ci --ignore-scripts`, `npm run db:generate`, `npm run build`, `npm run db:migrate`, `npm run db:seed`, `npm test`를 실행했고 API 테스트 173건이 통과했습니다. `node .github/scripts/audit-gate.mjs .github/audit-exceptions.api.json apps/api`는 "권고 0건"을 출력했습니다.
+- **채택하지 않은 대안**:
+  - 예외 목록에 사유와 만료일을 적기: `apps/api/prisma/schema.prisma`의 `provider`는 `postgresql`이고, `apps/api/src`에는 `mysql2`를 import하는 코드가 없습니다. 예외 목록에 적을 사유는 있습니다. patched 버전이 있으므로 예외 목록에 적지 않고 `overrides`로 버전을 바꿨습니다.
+  - `prisma`를 `8.0.1`로 올리기: `prisma@8.0.1`은 `mysql2`를 `3.26.1`로 고정합니다. 2026-12-25에 npm 레지스트리에 있는 `@prisma/client`와 `@prisma/adapter-pg`의 최신 버전은 `7.10.1`입니다. `prisma`만 `8.0.1`로 올리면 `prisma`, `@prisma/client`, `@prisma/adapter-pg`의 버전이 서로 달라집니다.
+- **감수하는 것**: 이 저장소는 `prisma@7.10.1`이 고정한 `3.24.4`가 아닌 `mysql2@3.25.0`을 씁니다. Prisma가 `mysql2`를 `3.25.0` 이상으로 고정한 버전을 내면 `prisma`를 올리고 `overrides`에서 `mysql2`를 지웁니다.
