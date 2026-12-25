@@ -366,7 +366,7 @@ flowchart TB
 Error: 판정할 수 없습니다: 신청 201, 수강생 명단 화면 200, <b>질문</b> 없음
 ```
 
-웹 테스트에서 실패한 2건은 3.4절의 둘째 테스트와 셋째 테스트입니다. 둘째 테스트는 응답의 HTML에 `<b>질문</b>`이 없어서 실패했습니다. 셋째 테스트는 `!rosterHtml.includes('alert(1)')`가 `false`여서 실패했습니다([`apps/web/tests/roster.test.mjs` 71행](https://github.com/loquemedalagana/secure-enroll-demo/blob/1cec4a0/apps/web/tests/roster.test.mjs#L71)). 3.4절의 `memo`로 신청한 뒤에 Next.js 서버가 응답한 HTML에서 메모가 출력된 `<td>`에는 `&lt;script&gt;alert(1)&lt;/script&gt;`가 있고, `<script>alert(1)</script>`는 없습니다. 첫째 테스트는 통과했습니다. 방안 1의 코드는 커밋 [`d0f9173`](https://github.com/loquemedalagana/secure-enroll-demo/commit/d0f9173)으로 revert했고, `main`의 병합 커밋에는 남지 않습니다.
+웹 테스트에서 실패한 2건은 3.4절의 둘째 테스트와 셋째 테스트입니다. 둘째 테스트는 응답의 HTML에 `<b>질문</b>`이 없어서 실패했습니다. 셋째 테스트는 응답의 HTML에 `alert(1)`이 없어야 통과합니다(`!rosterHtml.includes('alert(1)')`, [`apps/web/tests/roster.test.mjs` 71행](https://github.com/loquemedalagana/secure-enroll-demo/blob/1cec4a0/apps/web/tests/roster.test.mjs#L71)). 방안 1의 HTML에는 `alert(1)`이 글자로 남아서 실패했습니다. 3.4절의 `memo`로 신청한 뒤에 Next.js 서버가 응답한 HTML에서 메모가 출력된 `<td>`에는 `&lt;script&gt;alert(1)&lt;/script&gt;`가 있고, `<script>alert(1)</script>`는 없습니다. 첫째 테스트는 통과했습니다. 방안 1의 코드는 커밋 [`d0f9173`](https://github.com/loquemedalagana/secure-enroll-demo/commit/d0f9173)으로 revert했고, `main`의 병합 커밋에는 남지 않습니다.
 
 방안 3은 결함 태그의 코드를 오류로 보고합니다. `388cb13`의 코드에서 `apps/web/app/courses/[id]/enrollments/page.tsx`만 결함 태그의 파일로 변경하고 `npm run lint`를 실행하면, oxlint 1.95.0이 아래 오류를 출력하고 종료 코드 1로 끝납니다.
 
