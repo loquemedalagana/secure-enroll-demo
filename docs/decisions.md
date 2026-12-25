@@ -46,7 +46,7 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
   - **고른 것**: `apps/web`에 oxlint 1.95.0을 추가했습니다(커밋 [`34781a3`](https://github.com/loquemedalagana/secure-enroll-demo/commit/34781a3)). 규칙은 `no-restricted-globals`(`localStorage`, `sessionStorage`)와 `no-restricted-properties`(`document.cookie`, `window.localStorage`, `window.sessionStorage`) 두 개입니다([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json)). oxlint가 기본으로 on으로 설정하는 correctness 범주는 off로 만들었습니다(`"categories": { "correctness": "off" }`). 설정 파일에 적은 규칙 두 개만 검사합니다. CI의 `web` job에 `npm run lint` 단계를 `npm run build` 앞에 추가했습니다.
   - **이유**: 결함 4의 조치 방안 3입니다([결함 4 보고서](diagnosis/defect-4.md) 4.1절). 브라우저에서 실행되는 코드가 토큰을 `document.cookie`에서 읽거나 `localStorage`나 `sessionStorage`에 저장하는 코드를 CI에서 거부합니다. 도구를 oxlint로 고른 이유는 의존성의 수입니다. `apps/web`의 lock 파일에 추가되는 패키지가 oxlint는 20개(oxlint 1개와 플랫폼별 실행 파일 19개, 설치 스크립트가 있는 패키지는 0개)이고, ESLint와 TypeScript 파서는 91개입니다. 4번의 "의존성 하나하나가 감사 대상"과 같은 방향입니다.
   - **채택하지 않은 대안**: ESLint와 `@typescript-eslint/parser`. 규칙 이름은 ESLint의 이름 그대로이므로 oxlint에서도 같은 이름으로 적습니다.
-  - **감수하는 것**: `no-floating-promises`는 타입 정보가 필요한 규칙이라 넣지 않았습니다. API의 lint는 그대로 없습니다. React의 HTML 직접 삽입 금지(`react/no-danger`)와 `eval` 계열 금지는 `v2/09-web-enroll`에서 추가합니다.
+  - **감수하는 것**: `no-floating-promises`는 타입 정보가 필요한 규칙이라 넣지 않았습니다. API의 lint는 그대로 없습니다. React의 HTML 직접 삽입 금지(`react/no-danger`)는 `v2/09-web-enroll` 브랜치에서 추가했습니다(커밋 [`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13), [결함 7 보고서](diagnosis/defect-7.md) 4.1절의 방안 3). `eval` 계열 금지는 추가하지 않았습니다.
 
 ## 6. 의존성 설치 스크립트를 실행하지 않는다 (API)
 

@@ -136,8 +136,11 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **분류**: A05 Injection / CWE-79 (크로스 사이트 스크립팅)
 - **어떻게 생기는가**: 신청할 때 적는 메모를 웹의 수강생 명단 화면이 HTML로 그대로 출력합니다.
 - **왜 위험한가**: 학생이 메모에 넣은 스크립트가 명단을 여는 강사나 관리자의 브라우저에서 실행됩니다.
-- **수정 방향**: 메모를 텍스트로 출력합니다.
-- **검증 테스트**: 태그가 포함된 메모로 신청한 뒤, 명단 화면의 응답에 그 태그가 이스케이프된 문자열로 들어 있는지 확인합니다.
+- **수정 방향**: 수강생 명단 화면이 메모를 허용 목록(allow-list, 화이트리스트)으로 sanitize한 뒤에 `dangerouslySetInnerHTML` 속성으로 출력합니다(커밋 [`a1c67ba`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a1c67ba), 태그 `v2-fix-7`). 허용 목록은 `allowedTags: ['b', 'i', 'u', 'div', 'br']`, `allowedAttributes: {}`입니다([`apps/web/app/courses/[id]/enrollments/page.tsx` 11행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L11)). `sanitize-html` 2.18.2를 의존성으로 추가합니다. `dangerouslySetInnerHTML` 속성을 쓴 코드는 oxlint의 `react/no-danger` 규칙이 CI에서 오류로 보고합니다(커밋 [`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13), [`apps/web/.oxlintrc.json` 40행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/apps/web/.oxlintrc.json#L40)). oxlint는 38행에 `oxlint-disable-next-line react/no-danger` 주석이 있는 수강생 명단 화면의 39행을 오류로 보고하지 않습니다([38\~39행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L38-L39)). 메모를 `<td>{e.memo}</td>`로 출력하는 출력 인코딩(output encoding, React 문서의 escape)은 채택하지 않았습니다. `<b>`도 `&lt;b&gt;`로 인코딩되어서, 메모 입력 칸에서 굵게 쓴 글자가 수강생 명단 화면에 굵게 보이지 않기 때문입니다([결함 7 보고서](diagnosis/defect-7.md) 4.1절).
+- **검증 테스트**: [`apps/web/tests/roster.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs)는 `student3`의 access token으로 API에 강의 `c4`를 신청하는 `POST /enrollments` 요청을 보냅니다. request body의 `memo` 필드는 [16행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L16)의 `MEMO`입니다. `MEMO`에는 `<b>질문</b>`, `onerror` 속성이 있는 `<img>` 태그, `<script>alert(1)</script>`, `href`가 `javascript:alert(1)`인 `<a>` 태그가 포함되어 있습니다. 테스트는 담당 강사 `instructor2`로 Next.js 서버에 로그인하고 Next.js 서버의 수강생 명단 화면(`GET /courses/c4/enrollments`)을 요청한 뒤에, 응답으로 받은 HTML에서 세 가지를 확인합니다.
+  - [61행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L61): `onerror` 속성이 있는 `<img>` 태그가 없는지 확인합니다.
+  - [65행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L65): `<b>질문</b>`이 있는지 확인합니다.
+  - [69행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L69): `alert(1)`과 `javascript:`가 없는지 확인합니다.
 - **브랜치**: `v2/09-web-enroll`
 
 ### 결함 8. request body의 사용자 id를 신뢰 (IDOR)
@@ -159,7 +162,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 | 4 | 페이지의 스크립트가 토큰을 읽을 수 있음 (쿠키를 `httpOnly` 없이 설정) | `v2/08-web-to-api` | `v2-defect-4` | `v2-fix-4` | 수정함. [보고서](diagnosis/defect-4.md) |
 | 5 | 상태 변경을 GET으로 받음 | `v2/09-web-enroll` | 미정 | 미정 | 계획 |
 | 6 | SQL 인젝션 | `v2/07-enroll-create` | `v2-defect-6` | `v2-fix-6` | 수정함. [보고서](diagnosis/defect-6.md) |
-| 7 | 저장형 XSS | `v2/09-web-enroll` | 미정 | 미정 | 계획 |
+| 7 | 저장형 XSS | `v2/09-web-enroll` | `v2-defect-7` | `v2-fix-7` | 수정함. [보고서](diagnosis/defect-7.md) |
 | 8 | IDOR (request body의 사용자 id 신뢰) | `v2/07b-enroll-create` | `v2-defect-8` | `v2-fix-8` | 수정함. [보고서](diagnosis/defect-8.md) |
 
 번호는 결함을 정한 순서이고 다루는 순서와 다를 수 있습니다.
@@ -169,5 +172,5 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - 결함 여덟 개는 대표적인 유형이고 전체 목록이 아닙니다. v2는 세션 고정, 토큰 폐기, 로그인 시도 횟수 제한을 다루지 않습니다.
 - 결함 4만으로는 토큰이 노출되지 않습니다. 공격자가 먼저 이 서비스의 페이지에 스크립트를 삽입해야 합니다(XSS). 공격자가 삽입한 스크립트는 `document.cookie`를 통해 토큰을 읽을 수 있습니다. 스크립트 삽입은 결함 7에서 따로 다룹니다.
 - CI는 브라우저를 실행하지 않습니다. 그래서 CI는 웹 로그인 응답의 `Set-Cookie` 헤더에 `HttpOnly` 속성이 있는지만 확인합니다. `document.cookie`를 통해 토큰을 읽을 수 있는지는, 로컬에서 브라우저의 개발자 도구 Console에 `document.cookie`를 입력해 확인했습니다.
-- `v2/08-web-to-api` 브랜치의 코드에는 결함 7이 없습니다. 그래서 공격자가 삽입한 스크립트가 `document.cookie`를 통해 토큰을 읽는 것은 재현하지 않았습니다. `v2/09-web-enroll` 브랜치에서 결함 7 상태로 재현합니다.
+- 공격자가 삽입한 스크립트가 `document.cookie`를 통해 access token을 읽는 것은 재현하지 않았습니다. 태그 `v2-defect-4`의 코드에는 결함 7이 없고, 태그 `v2-defect-7`의 코드에는 결함 4를 고친 커밋([`829407f`](https://github.com/loquemedalagana/secure-enroll-demo/commit/829407f))이 포함되어 있습니다. 태그 `v2-defect-7`의 코드로 띄운 Next.js 서버의 수강생 명단 화면에서 브라우저의 개발자 도구 Console에 `document.cookie`를 입력하면 빈 문자열이 나옵니다([결함 7 보고서](diagnosis/defect-7.md) 2절).
 - 진단 보고서의 재현은 결함 태그의 코드로 API를 로컬에서 띄워서 했습니다. 결함 4는 Next.js 서버도 띄웠습니다. CI도 같은 태그의 코드로 API를 러너 안에서 띄워 재현하고, 결함 4에서는 Next.js 서버도 띄웁니다. 이 저장소는 배포한 환경이 없어서, 로컬과 CI 러너 밖에서는 재현하지 않았습니다.
