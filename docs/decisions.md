@@ -127,3 +127,51 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
   - 예외 목록에 사유와 만료일을 적기: `apps/api/prisma/schema.prisma`의 `provider`는 `postgresql`이고, `apps/api/src`에는 `mysql2`를 import하는 코드가 없습니다. 예외 목록에 적을 사유는 있습니다. patched 버전이 있으므로 예외 목록에 적지 않고 `overrides`로 버전을 바꿨습니다.
   - `prisma`를 `8.0.1`로 올리기: `prisma@8.0.1`은 `mysql2`를 `3.26.1`로 고정합니다. 2026-12-25에 npm 레지스트리에 있는 `@prisma/client`와 `@prisma/adapter-pg`의 최신 버전은 `7.10.1`입니다. `prisma`만 `8.0.1`로 올리면 `prisma`, `@prisma/client`, `@prisma/adapter-pg`의 버전이 서로 달라집니다.
 - **감수하는 것**: 이 저장소는 `prisma@7.10.1`이 고정한 `3.24.4`가 아닌 `mysql2@3.25.0`을 씁니다. Prisma가 `mysql2`를 `3.25.0` 이상으로 고정한 버전을 내면 `prisma`를 올리고 `overrides`에서 `mysql2`를 지웁니다.
+
+## 13. refresh token 교체에 유예 시간(30초)을 두고, 유예 시간 안에 온 이전 refresh token에는 401로만 응답한다
+
+- **문제**: API는 폐기된 refresh token을 받으면 재사용으로 판단하고, `userId`가 같은 행을 모두 폐기합니다([`apps/api/src/auth/auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L142-L152) 142\~152행의 `revokeUserTokensIfFamilyActive`). 브라우저의 탭 두 개가 같은 `refresh` 쿠키로 동시에 요청하면, API는 한 요청에서 refresh token을 교체(refresh token rotation)하고, 다른 요청에서는 방금 폐기한 refresh token을 받습니다. 유예 시간이 없으면 API는 둘째 요청을 재사용으로 판단하고 그 사용자의 refresh token을 모두 폐기합니다.
+- **측정 (유예 시간을 두기 전의 코드)**: 실제 브라우저(chrome-headless-shell)에서 `student3`으로 로그인하고 `session` 쿠키를 삭제한 뒤, 경우마다 5번씩 실행했습니다. API의 요청 로그에서 `POST /auth/refresh`의 상태 코드를 세고, DB에서 `student3`의 폐기되지 않은 행의 수를 셌습니다.
+
+  | 경우 | `POST /auth/refresh`의 상태 코드 | 폐기되지 않은 행 |
+  |---|---|---|
+  | 탭 하나에서 신청하는 화면을 열고 신청한 뒤 내 신청 내역 화면을 엶 | 5번 모두 200 한 번 | 1 |
+  | 탭 두 개에서 `/enrollments`와 `/enrollments/new`를 동시에 엶 | 5번 모두 200과 401 | 0 |
+  | 다른 사이트의 페이지가 20ms 간격으로 최상위 GET 이동을 두 번 일으킴 | 5번 가운데 2번은 200과 401, 3번은 200 한 번 | 200과 401인 2번은 0 |
+
+- **고른 것**: 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면, API는 아무 행도 폐기하지 않고 401로 응답합니다. 새 refresh token은 발급하지 않습니다.
+  - 값: [`apps/api/src/auth/refresh-token.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/refresh-token.ts#L9) 9행 `ROTATION_GRACE_SECONDS = 30`. Okta의 "Grace period for token rotation"의 기본값과 같습니다. 기본값 30초와 범위 0\~60초는 같은 페이지의 "Enable refresh token rotation" 절차에 적혀 있습니다([Okta, Refresh tokens](https://developer.okta.com/docs/guides/refresh-tokens/main/)).
+  - 교체한 시각의 기록: [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L82) 82행 `UPDATE refresh_tokens SET "revokedAt" = now(), "rotatedAt" = now() WHERE id = ${row.id} AND "revokedAt" IS NULL`.
+  - 유예 시간의 비교: [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L134) 134행 `"rotatedAt" > now() - make_interval(secs => ${ROTATION_GRACE_SECONDS})`. 기록과 비교에 모두 DB의 `now()`를 씁니다. API 인스턴스가 여러 개이고 인스턴스의 시각이 서로 달라도 같은 시계로 비교합니다.
+  - 적용한 곳: `auth.service.ts` [72행](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L72)과 [98행](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L98) `if (!(await this.inRotationGrace(row.id))) await this.revokeUserTokensIfFamilyActive(row, nowMs);`.
+  - Next.js 서버: [`apps/web/middleware.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/web/middleware.ts#L21) 21행 `if (refreshed.status !== 401) res.cookies.set(REFRESH_COOKIE, '', { path: '/', maxAge: 0 });`. 미들웨어는 API가 401로 응답하면 `refresh` 쿠키를 삭제하지 않습니다.
+- **측정 (유예 시간을 둔 뒤의 코드, 30초)**: 같은 방법으로 5번씩 실행했습니다.
+
+  | 경우 | 결과 |
+  |---|---|
+  | 탭 두 개에서 `/enrollments`와 `/enrollments/new`를 동시에 엶 | 5번 모두 폐기되지 않은 행 1. 한 탭은 `/login`으로 이동함 |
+  | 다른 사이트의 페이지가 20ms 간격으로 최상위 GET 이동을 두 번 일으킴 | 5번 모두 `POST /auth/refresh` 200 한 번 |
+
+- **채택하지 않은 대안**: 세 방식을 환경 변수로 고르는 측정용 코드를 저장소 밖에 만들어 견주었습니다. 측정용 코드의 유예 시간은 10초이고, 교체로 폐기한 행은 `revokedReason` 열로 표시했습니다. 이 코드는 커밋하지 않았습니다.
+  - 유예 시간을 두지 않기: 처음에 고른 방식입니다. 위의 측정에서 탭 두 개가 동시에 요청하면 사용자의 refresh token이 모두 폐기되어서 바꿨습니다.
+  - 유예 시간 안에 온 이전 refresh token에 새 refresh token을 하나 더 발급하고 200으로 응답하기: 측정용 코드에서 사용자가 refresh token을 교체한 직후(1초 안)에 공격자가 그 사용자의 이전 refresh token을 보내자, API는 200으로 응답했습니다. 공격자가 받은 access token으로 보낸 `GET /auth/me`에도 API는 200으로 응답했습니다. 같은 요청에 고른 방식은 401로 응답했습니다(방식마다 한 번).
+  - 견준 결과(측정용 코드, 실제 브라우저에서 같은 `refresh` 쿠키로 `GET /api/enrollments/e1`을 두 번 동시에 보냄, 방식마다 12번):
+
+    | 방식 | 동시에 보낸 두 요청 | 그다음 요청 |
+    |---|---|---|
+    | 유예 시간을 두지 않음 | 200과 401 | 401 |
+    | 새 refresh token을 하나 더 발급 | 200과 200 | 200 |
+    | 고른 방식 | 200과 401 | 200 |
+
+  - 미들웨어가 API의 401에도 `refresh` 쿠키를 삭제하기: 측정용 코드에서 미들웨어가 실패한 응답을 500ms 늦게 보내게 하고 고른 방식으로 4번씩 실행했습니다. 쿠키를 삭제하면 4번 모두 브라우저에 `refresh` 쿠키가 없었고 그다음 요청은 401이었습니다. 삭제하지 않으면 4번 모두 그다음 요청은 200이었습니다.
+  - API 인스턴스 두 개가 같은 DB를 쓰는 경우도 측정용 코드로 방식마다 한 번 실행했습니다. 결과는 API 인스턴스가 하나일 때와 같았습니다.
+- **확인**: [`apps/api/test/refresh-token.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/test/refresh-token.test.mjs#L190) 190행과 200행의 테스트, [`apps/web/tests/refresh.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/web/tests/refresh.test.mjs#L63) 63행의 테스트.
+- **감수하는 것**:
+  - 공격자가 훔친 refresh token을 교체한 지 30초 안에 보내면 API는 401로 응답하고, 재사용으로 판단하지 않습니다. 30초가 지난 뒤에 보내면 재사용으로 판단합니다.
+  - 탭 두 개가 동시에 요청하면 401을 받은 탭은 `/login`으로 이동합니다.
+  - API가 교체한 뒤에 응답이 브라우저에 도착하지 않으면, 사용자는 다시 로그인해야 합니다.
+- **확인하지 않은 것**:
+  - 유예 시간을 둔 뒤의 측정에서 브라우저에 남은 `refresh` 쿠키가 교체한 refresh token인지는 확인하지 않았습니다.
+  - 동시에 보낸 두 요청의 응답이 브라우저에 도착한 순서는 기록하지 않았습니다.
+  - 측정용 코드로 한 측정은 30초로 다시 하지 않았습니다. 새 refresh token을 하나 더 발급하는 방식은 저장소의 코드로 측정하지 않았습니다.
+  - 측정에 쓴 스크립트와 결과 파일은 저장소에 없습니다.
