@@ -285,3 +285,176 @@ flowchart TB
 결함 6에서는 API가 검색어를 SQL 문자열에 이어 붙였고, DB가 검색어의 일부를 SQL로 실행했습니다. 결함 7에서는 Next.js 서버가 신청 메모를 HTML에 그대로 포함하고, 브라우저가 신청 메모를 HTML로 읽습니다. 결함 7에서는 주체, 시행, 판단이 모두 정상으로 동작합니다. 판단은 instructor2가 강의 `c4`의 수강생 명단을 조회해도 되는지를 정합니다. 수강생 명단에 들어 있는 신청 메모를 누가 썼는지는 주체, 시행, 판단의 입력에 없습니다.
 
 제로 트러스트의 원칙으로 보면, 결함 상태의 Next.js 서버는 주체를 요청마다 검증하지만, API에서 받은 신청 메모는 메모 입력 칸이 만든 HTML이라고 확인하지 않고 신뢰합니다.
+
+## 4. 조치
+
+### 4.1 조치 방안 비교
+
+수강생 명단 화면이 신청 메모를 출력하는 방법은 세 가지를 비교했습니다.
+
+- **방안 1 (출력 인코딩)**: 수강생 명단 화면이 메모를 `<td>{e.memo}</td>`로 출력합니다. React가 메모의 `<`를 `&lt;`로 인코딩합니다. 의존성은 추가하지 않습니다.
+- **방안 2 (HTML sanitization)**: 수강생 명단 화면이 메모를 허용 목록으로 sanitize한 뒤에 `dangerouslySetInnerHTML` 속성으로 출력합니다. 허용 목록은 `allowedTags: ['b', 'i', 'u', 'div', 'br']`, `allowedAttributes: {}`입니다. `sanitize-html` 2.18.2를 의존성으로 추가합니다.
+- **방안 3 (`react/no-danger` lint 규칙)**: oxlint의 `react/no-danger` 규칙을 추가합니다. `dangerouslySetInnerHTML` 속성을 쓴 코드가 있으면 CI의 lint 단계가 실패합니다. 방안 2의 코드 한 행에는 예외 주석을 둡니다. 방안 2와 함께 적용합니다.
+
+```mermaid
+flowchart TB
+  subgraph d["결함 상태"]
+    direction TB
+    d1["Next.js 서버가 메모를<br/>HTML sanitization 없이<br/>출력함"] --> d2["브라우저가 메모를<br/>HTML로 읽음"]
+    d2 --> d3["굵은 글자가 보임<br/>공격자가 삽입한 스크립트가<br/>실행됨"]
+  end
+  subgraph p1["방안 1 (출력 인코딩)"]
+    direction TB
+    a1["React가 메모를<br/>인코딩함"] --> a2["브라우저가 메모를<br/>글자로 보여 줌"]
+    a2 --> a3["굵은 글자가 보이지 않음<br/>공격자가 삽입한 스크립트가<br/>실행되지 않음"]
+  end
+  subgraph p2["방안 2 (HTML sanitization)"]
+    direction TB
+    b1["Next.js 서버가 메모를<br/>sanitize한 뒤에<br/>출력함"] --> b2["브라우저가 메모를<br/>HTML로 읽음"]
+    b2 --> b3["굵은 글자가 보임<br/>공격자가 삽입한 스크립트가<br/>실행되지 않음"]
+  end
+
+  classDef safe fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef danger fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  classDef neutral fill:#f6f8fa,stroke:#57606a,color:#24292f
+  class d1 danger
+  class a1,b1 safe
+  class d2,d3,a2,a3,b2,b3 neutral
+  style d fill:none,stroke:#57606a
+  style p1 fill:none,stroke:#57606a
+  style p2 fill:none,stroke:#57606a
+```
+
+- 빨간색 상자는 결함 7 때문에 생기는 단계를 나타냅니다.
+- 초록색 상자는 방안 1과 방안 2에서 결함 상태와 달라지는 단계를 나타냅니다.
+- 방안 3은 Next.js 서버의 응답을 변경하지 않으므로 그림에 없습니다.
+
+#### 실제로 바꿔 본 결과
+
+| 확인 | 결함 상태 | 방안 1 (출력 인코딩) | 방안 2 (HTML sanitization) | 방안 2와 방안 3 (`react/no-danger`) |
+|---|---|---|---|---|
+| 커밋 | [`783071d`](https://github.com/loquemedalagana/secure-enroll-demo/commit/783071d) | [`1cec4a0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/1cec4a0) (측정 커밋) | [`a1c67ba`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a1c67ba) | [`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13) |
+| 응답의 HTML에 `onerror` 속성이 있는 `<img>` 태그가 있는가 | 있음 | 없음 | 없음 | 없음 |
+| 응답의 HTML에 `<b>질문</b>`이 있는가 | 있음 | 없음 (`&lt;b&gt;질문&lt;/b&gt;`가 있음) | 있음 | 있음 |
+| 재현 스크립트 판정 | 취약 | 판정 없음 (오류로 종료) | 양호 | 양호 |
+| `roster.test.mjs`의 테스트 3건 | 첫째와 셋째 실패 (3.4절) | 둘째와 셋째 실패 | 3건 통과 | 3건 통과 |
+| 웹 테스트 (`npm test`) | 32건 통과 (`roster.test.mjs`가 없음) | 37건 중 2건 실패 | 35건 통과 | 35건 통과 |
+| lint (`npm run lint`) | 통과 (`react/no-danger` 규칙이 없음) | 통과 | 통과 (`react/no-danger` 규칙이 없음) | 통과 |
+| 바꾸는 양 | | 파일 1개, 추가 1행과 삭제 8행 | 파일 4개, 추가 223행과 삭제 10행. 의존성 2개 | 방안 3의 커밋은 파일 2개, 추가 37행과 삭제 9행 |
+
+재현 스크립트 판정, 테스트 건수, lint 결과는 2026-12-25에 로컬에서 실행한 결과입니다. DB, API, Next.js 서버는 `node .github/scripts/up.mjs`로 각 커밋의 코드를 띄웠습니다. 재현 스크립트는 브랜치 `v2/09-web-enroll`의 `.github/scripts/defects/defect-7.mjs`를 실행했습니다. 결함 태그에는 `defect-7.mjs`가 없습니다. 결함 상태의 `roster.test.mjs` 결과는 3.4절의 방법으로 실행한 결과입니다. 방안 2의 "바꾸는 양"에는 lock 파일의 추가 205행과 삭제 5행이 포함됩니다. 방안 3의 "바꾸는 양"에는 `apps/web/.oxlintrc.json`에 이미 있던 규칙을 여러 행으로 나눈 변경이 포함됩니다.
+
+방안 1은 브랜치 `v2/09-web-enroll`의 커밋 [`a13bd4d`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a13bd4d)에 커밋 하나([`1cec4a0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/1cec4a0))로 적용해 측정했습니다. `a13bd4d`의 코드에는 방안 2와 방안 3이 적용되어 있습니다. 그래서 방안 1의 "바꾸는 양"에는 방안 2와 방안 3의 코드를 삭제한 행이 포함됩니다. `1cec4a0`의 웹 테스트는 37건입니다. `388cb13` 뒤의 커밋 [`bf6cc77`](https://github.com/loquemedalagana/secure-enroll-demo/commit/bf6cc77)에서 `apps/web/tests/cancel.test.mjs`에 테스트 2건이 추가되었습니다. [`apps/web/app/courses/[id]/enrollments/page.tsx` 34행](https://github.com/loquemedalagana/secure-enroll-demo/blob/1cec4a0/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L34)은 `<td>{e.memo}</td>`입니다. 2절의 요청 1과 같은 `memo`로 신청한 뒤에 Next.js 서버가 응답한 HTML에서 메모가 출력된 `<td>`은 아래와 같습니다.
+
+```html
+<td>&lt;b&gt;질문&lt;/b&gt;&lt;img src=&quot;x&quot; onerror=&quot;this.after(&#x27;스크립트가 실행됨&#x27;)&quot;&gt;</td>
+```
+
+재현 스크립트는 판정을 출력하지 않고 종료 코드 1로 끝났습니다. 재현 스크립트는 `created.status !== 201 || page.status !== 200 || (!hasOnerror && !hasBold)`이면 `Error`를 throw합니다([`.github/scripts/defects/defect-7.mjs` 38\~39행](https://github.com/loquemedalagana/secure-enroll-demo/blob/1cec4a0/.github/scripts/defects/defect-7.mjs#L38-L39)). 방안 1의 응답에서는 `hasOnerror`와 `hasBold`가 모두 `false`입니다. 아래는 Node가 출력한 오류에서 `Error:`로 시작하는 줄입니다.
+
+```
+Error: 판정할 수 없습니다: 신청 201, 수강생 명단 화면 200, <b>질문</b> 없음
+```
+
+웹 테스트에서 실패한 2건은 3.4절의 둘째 테스트와 셋째 테스트입니다. 둘째 테스트는 응답의 HTML에 `<b>질문</b>`이 없어서 실패했습니다. 셋째 테스트는 `!rosterHtml.includes('alert(1)')`가 `false`여서 실패했습니다([`apps/web/tests/roster.test.mjs` 71행](https://github.com/loquemedalagana/secure-enroll-demo/blob/1cec4a0/apps/web/tests/roster.test.mjs#L71)). 3.4절의 `memo`로 신청한 뒤에 Next.js 서버가 응답한 HTML에서 메모가 출력된 `<td>`에는 `&lt;script&gt;alert(1)&lt;/script&gt;`가 있고, `<script>alert(1)</script>`는 없습니다. 첫째 테스트는 통과했습니다. 방안 1의 코드는 커밋 [`d0f9173`](https://github.com/loquemedalagana/secure-enroll-demo/commit/d0f9173)으로 revert했고, `main`의 병합 커밋에는 남지 않습니다.
+
+방안 3은 결함 태그의 코드를 오류로 보고합니다. `388cb13`의 코드에서 `apps/web/app/courses/[id]/enrollments/page.tsx`만 결함 태그의 파일로 변경하고 `npm run lint`를 실행하면, oxlint 1.95.0이 아래 오류를 출력하고 종료 코드 1로 끝납니다.
+
+```
+app/courses/[id]/enrollments/page.tsx:33:19: error react(no-danger): Do not use `dangerouslySetInnerHTML` prop help: `dangerouslySetInnerHTML` is a way to inject HTML into your React component. This is dangerous because it can easily lead to XSS vulnerabilities.
+```
+
+**고른 것**: 방안 2와 방안 3을 함께 적용합니다. 수정 태그 `v2-fix-7`은 방안 2를 적용한 커밋을 가리킵니다. 방안 3은 수정 태그 뒤의 커밋 하나([`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13))로 적용했습니다.
+
+**이유**: 결함의 원인은 Next.js 서버가 sanitize하지 않은 `e.memo`를 `__html`에 넣은 것입니다(3.3절). 방안 2는 `__html`에 `sanitizeHtml(e.memo, MEMO_ALLOWLIST)`를 넣습니다([`apps/web/app/courses/[id]/enrollments/page.tsx` 38행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L38)). 메모 입력 칸에서 굵게 쓴 글자는 방안 2를 적용한 뒤에도 수강생 명단 화면에 굵게 보입니다(5절). [OWASP XSS Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html)의 "HTML Sanitization" 절은 사용자가 HTML을 작성하는 기능에는 HTML sanitization을 쓰라고 적습니다. 수강생 명단 화면이 아닌 화면에 `dangerouslySetInnerHTML` 속성을 쓰는 코드가 추가되면 lint 단계가 실패합니다(방안 3).
+
+**채택하지 않은 대안 (방안 1)**: 방안 1을 적용하면 응답의 HTML에 `onerror` 속성이 있는 `<img>` 태그가 생기지 않습니다. 의존성도 추가하지 않습니다. 그런데 `<b>`도 `&lt;b&gt;`로 인코딩되어서, 메모 입력 칸에서 굵게 쓴 글자가 수강생 명단 화면에 굵게 보이지 않습니다. 메모 입력 칸이 서식을 만들지 않는 화면이라면 방안 1이 방안 2보다 낫습니다.
+
+**감수하는 것**:
+
+- `sanitize-html`과 `sanitize-html`이 의존하는 패키지에 취약점이 공개되면 lock 파일의 버전을 변경해야 합니다. 수정 태그의 lock 파일에는 `domutils` 4.0.2가 있습니다. `domutils`는 `sanitize-html`이 의존하는 `htmlparser2`의 의존 패키지입니다. 수정 태그 뒤에 `domutils` 4.0.2가 영향 범위에 포함된 권고가 공개되었고, 그 가운데 두 건([GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [GHSA-67qx-9g9r-35qr](https://github.com/advisories/GHSA-67qx-9g9r-35qr))의 심각도가 High입니다. 커밋 [`69362f4`](https://github.com/loquemedalagana/secure-enroll-demo/commit/69362f4)에서 CI의 `audit (web)` job이 두 권고를 "예외 목록에 없는 high 권고"로 출력하고 실패했습니다([실행 51611249815](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51611249815)). lock 파일의 `domutils`는 커밋 [`1db453e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/1db453e)에서 4.1.2로 변경했습니다. 두 권고가 가리키는 코드가 수강생 명단 화면에서 실행되는지는 확인하지 않았습니다.
+- `sanitizeHtml`은 허용 목록에 없는 태그를 제거하고, 태그 안의 글자는 남깁니다. `sanitizeHtml('<i>기울임</i><u>밑줄</u><s>취소선</s>', MEMO_ALLOWLIST)`는 `<i>기울임</i><u>밑줄</u>취소선`을 반환합니다. 메모 입력 칸이 만드는 서식이 늘어나면 `MEMO_ALLOWLIST`에 태그를 추가해야 합니다.
+- 예외 주석이 있는 행은 lint가 보고하지 않습니다. `388cb13`의 코드에서 예외 주석을 그대로 두고 `sanitizeHtml(e.memo, MEMO_ALLOWLIST)`를 `e.memo`로 변경해도 `npm run lint`는 종료 코드 0으로 끝납니다. 이 변경은 3.4절의 테스트와 재현 스크립트로 확인합니다.
+- API는 메모를 sanitize하지 않고 저장합니다. 메모를 HTML로 출력하는 화면을 추가하면 그 화면에서도 메모를 sanitize해야 합니다.
+
+**채택하지 않은 대안 (입력값 검증)**: API가 `memo` 필드에 `<`나 `>`가 포함된 요청에 400으로 응답하는 방법입니다. 이 방법을 쓰면 메모 입력 칸에서 굵게 쓴 메모(`<b>질문</b>`)도 API가 거부합니다. 규칙을 추가하기 전에 DB에 저장된 메모에는 이 규칙이 적용되지 않습니다. `memo` 필드가 문자열이고 500자 이하인지 확인하는 입력값 검증은 그대로 둡니다([`apps/api/src/enrollments/create-enrollment.dto.ts` 17\~19행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/api/src/enrollments/create-enrollment.dto.ts#L17-L19)).
+
+**채택하지 않은 대안 (스크립트 태그만 지우는 필터)**: Next.js 서버가 메모에서 `<script>` 태그만 제거한 뒤에 출력하는 방법입니다. 2절의 요청 1에 포함된 `memo`에는 `<script>` 태그가 없습니다. 공격자가 삽입한 스크립트는 `<img>` 태그의 `onerror` 속성에 있습니다. `<script>` 태그만 제거하는 필터는 `onerror` 속성을 제거하지 않습니다. 방안 2의 `MEMO_ALLOWLIST`에는 제거할 태그가 아니라 남길 태그를 적습니다.
+
+**채택하지 않은 대안 (DOMPurify와 jsdom)**: OWASP XSS Prevention Cheat Sheet의 "HTML Sanitization" 절은 DOMPurify를 권합니다. DOMPurify는 DOM이 있어야 동작합니다. 수강생 명단 화면은 Next.js 서버(Node.js)에서 실행되는 서버 컴포넌트이므로, DOMPurify를 쓰려면 DOM을 만드는 jsdom을 함께 추가해야 합니다([DOMPurify README](https://github.com/cure53/DOMPurify#running-dompurify-on-the-server)). 결함 태그의 `apps/web`에 `dompurify` 3.5.0과 `jsdom` 31.0.1을 추가하면 lock 파일에 패키지 30개가 추가됩니다(2026-12-25에 `npm install --package-lock-only --ignore-scripts`로 확인). `sanitize-html` 2.18.2를 추가한 수정 커밋([`a1c67ba`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a1c67ba))에서는 `sanitize-html` 1개와 `sanitize-html`이 의존하는 패키지 12개가 추가되었습니다. 두 수에는 타입 패키지(`@types/jsdom`, `@types/sanitize-html`)를 포함하지 않았습니다. `sanitize-html`이 의존하는 패키지 12개에는 jsdom이 없습니다.
+
+**채택하지 않은 대안 (rich text editor 라이브러리)**: 메모 입력 칸을 만들 때 rich text editor 라이브러리(예: Quill)를 이용하는 방법입니다. rich text editor 라이브러리는 브라우저에서 메모로 보낼 HTML을 생성합니다.
+
+API(`apps/api`, Nest.js)의 `POST /enrollments`는 rich text editor를 거치지 않고 `curl`이나 스크립트로 보낸 메모에도 201로 응답합니다. API는 메모를 sanitize하지 않고 `enrollments` 테이블의 `memo` 컬럼에 저장합니다. 그래서 rich text editor 라이브러리를 써도, 메모는 sanitize된 뒤에 Next.js 서버의 수강생 명단 화면에 출력되어야 합니다.
+
+Quill에는 patched 버전(취약점을 고친 버전)이 없는 공개 권고가 두 건 있습니다. 출처는 GitHub Advisory Database입니다.
+
+| 권고 | 영향 범위 | 심각도 | patched 버전 | 비고 |
+|---|---|---|---|---|
+| [GHSA-4943-9vgg-gr5r](https://github.com/advisories/GHSA-4943-9vgg-gr5r) (CVE-2021-3163) | `quill` 1.3.7 이하 | Moderate | 없음 | 권고 본문은 이 CVE에 다툼이 있다고(disputed) 적습니다 |
+| [GHSA-v3m3-f69x-jf25](https://github.com/advisories/GHSA-v3m3-f69x-jf25) (CVE-2025-15056) | `quill` 2.0.3 | Low | 없음 | HTML export 기능의 XSS입니다 |
+
+신청하는 화면(Next.js 서버의 `GET /enrollments/new`)의 메모 입력 칸은 `contenteditable` 속성으로 만들었습니다. `apps/web`에는 rich text editor 라이브러리를 추가하지 않았습니다.
+
+이전 직장에서 rich text editor 라이브러리를 써 본 경험이 있습니다.
+
+**이 PR에서 하지 않는 것 (CSP)**: CSP(Content Security Policy, 콘텐츠 보안 정책)는 Next.js 서버가 `Content-Security-Policy` 헤더로 브라우저에 실행을 허용할 스크립트를 알리는 방법입니다. `apps/web`의 코드는 `Content-Security-Policy` 헤더를 설정하지 않습니다. CSP를 적용해도 결함 7은 코드에 남습니다. 결함 7이 있는 Next.js 서버는 CSP를 적용한 뒤에도 공격자가 삽입한 스크립트가 포함된 HTML을 응답으로 보냅니다. CSP를 적용한 코드는 만들지 않았습니다. CSP를 적용한 상태에서 브라우저가 `onerror` 속성의 스크립트를 실행하는지는 확인하지 않았습니다.
+
+### 4.2 적용한 조치
+
+방안 2를 커밋 하나([`a1c67ba`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a1c67ba))로 적용했습니다. 태그 `v2-fix-7`은 `a1c67ba`를 가리킵니다. 고친 소스 파일은 `apps/web/app/courses/[id]/enrollments/page.tsx` 하나이고, 변경은 추가 7행과 삭제 2행입니다.
+
+```diff
++import sanitizeHtml from 'sanitize-html';
+ import { redirect } from 'next/navigation';
+
++// 신청 메모를 출력하기 전에 허용 목록(allowlist)으로 sanitize한다. 허용한 태그만 남기고, 모든 속성(onerror 등)과
++// 허용하지 않은 태그(script, a 등)를 제거한다. 허용 목록에 둔 태그는 메모 입력 칸이 만드는 서식이다.
++const MEMO_ALLOWLIST = { allowedTags: ['b', 'i', 'u', 'div', 'br'], allowedAttributes: {} };
++
+ // 수강생 명단 화면. 강의 하나의 신청과 신청 메모를 보여 준다.
+
+               <td>{e.phone}</td>
+-              {/* 메모 입력 칸(contenteditable)이 만드는 HTML의 서식(<b>, <div>)을 보여 주려고 HTML로 출력한다. */}
+-              <td dangerouslySetInnerHTML={{ __html: e.memo }} />
++              {/* 메모 입력 칸(contenteditable)이 만드는 HTML의 서식(<b>, <div>)을 보여 준다. 출력하기 전에 허용 목록으로 sanitize한다. */}
++              <td dangerouslySetInnerHTML={{ __html: sanitizeHtml(e.memo, MEMO_ALLOWLIST) }} />
+             </tr>
+```
+
+| 파일 | 바꾼 것 |
+|---|---|
+| [`apps/web/app/courses/[id]/enrollments/page.tsx` 1행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L1) | `sanitize-html`의 `sanitizeHtml`을 가져옵니다 |
+| [같은 파일 11행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L11) | 허용 목록 `MEMO_ALLOWLIST`를 추가했습니다. `allowedTags`는 `['b', 'i', 'u', 'div', 'br']`이고 `allowedAttributes`는 `{}`입니다 |
+| [같은 파일 38행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L38) | `__html`에 넣는 값을 `e.memo`에서 `sanitizeHtml(e.memo, MEMO_ALLOWLIST)`로 변경했습니다 |
+| [`apps/web/package.json` 17행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/package.json#L17), [23행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/package.json#L23) | `sanitize-html` 2.18.2를 `dependencies`에, `@types/sanitize-html` 2.16.2를 `devDependencies`에 추가했습니다 |
+| `apps/web/package-lock.json` | 패키지 14개를 추가했습니다(`sanitize-html` 1개, `sanitize-html`이 의존하는 패키지 12개, `@types/sanitize-html` 1개). `source-map-js`는 1.2.2에서 1.3.0으로 변경했습니다. 설치 스크립트가 있는 패키지는 없습니다 |
+| [`apps/web/tests/roster.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs) | 테스트가 보내는 `memo`에 `<script>` 태그와 `<a>` 태그를 추가하고, 3.4절의 셋째 테스트를 추가했습니다 |
+
+수정 태그의 lock 파일로 설치한 `sanitize-html` 2.18.2로 `sanitizeHtml(memo, MEMO_ALLOWLIST)`를 실행한 결과입니다.
+
+| `memo` | `sanitizeHtml(memo, MEMO_ALLOWLIST)`가 반환한 값 |
+|---|---|
+| `<b>질문</b><img src="x" onerror="this.after('스크립트가 실행됨')">` | `<b>질문</b>` |
+| `<b>질문</b><img src="x" onerror="this.after('스크립트가 실행됨')"><script>alert(1)</script><a href="javascript:alert(1)">링크</a>` | `<b>질문</b>링크` |
+| `<b onclick="alert(1)" style="color:red">굵게</b>` | `<b>굵게</b>` |
+| `<div>첫 줄</div><div>둘째 줄<br></div>` | `<div>첫 줄</div><div>둘째 줄<br /></div>` |
+| `1 < 2 & 3 > 2` | `1 &lt; 2 &amp; 3 &gt; 2` |
+
+첫째 항목은 2절의 요청 1에 포함된 `memo`이고, 둘째 항목은 3.4절의 테스트가 보내는 `memo`입니다.
+
+수정 태그 뒤에 결함 7의 조치로 추가한 커밋입니다.
+
+| 커밋 | 바꾼 것 |
+|---|---|
+| [`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13) | 방안 3을 적용했습니다. [`apps/web/.oxlintrc.json` 40행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/apps/web/.oxlintrc.json#L40)에 `"react/no-danger": "error"`를, [42\~44행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/apps/web/.oxlintrc.json#L42-L44)에 `plugins`와 `"react"`를 추가했습니다. [`apps/web/app/courses/[id]/enrollments/page.tsx` 38행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L38)에 예외 주석을 추가했습니다 |
+| [`1db453e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/1db453e) | lock 파일의 `domutils`를 4.0.2에서 4.1.2로, `dom-serializer`를 3.1.1에서 3.2.0으로 변경했습니다. `dom-serializer` 3.2.0이 의존하는 `entities` 9.0.0이 lock 파일에 추가되었습니다. `package.json`은 변경하지 않았습니다 |
+
+예외 주석은 아래와 같습니다.
+
+```tsx
+{/* oxlint-disable-next-line react/no-danger -- 수강생 명단 화면은 메모를 sanitizeHtml(e.memo, MEMO_ALLOWLIST)로 sanitize한 뒤에 출력한다. sanitizeHtml을 지우지 않는다. */}
+<td dangerouslySetInnerHTML={{ __html: sanitizeHtml(e.memo, MEMO_ALLOWLIST) }} />
+```
+
+`388cb13`의 코드에서 예외 주석을 삭제하고 `npm run lint`를 실행하면 oxlint가 `page.tsx:38:19`에 `react(no-danger)` 오류를 보고하고 종료 코드 1로 끝납니다. `388cb13`의 코드에서 `.oxlintrc.json`의 `plugins`(42\~44행)와 예외 주석을 함께 삭제하고 `npm run lint`를 실행하면 oxlint는 `react(no-danger)` 오류를 보고하지 않고 종료 코드 0으로 끝납니다. oxlint 1.95.0에서는 `plugins`에 `react`가 있어야 `react/no-danger` 규칙이 적용됩니다. lint는 `web` job의 `npm run lint` 단계에서 실행됩니다([`.github/workflows/ci.yml` 74행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/.github/workflows/ci.yml#L74)). CI 실행 기록은 5절에 있습니다.
