@@ -99,7 +99,7 @@ cp .env.example .env
 npm ci --ignore-scripts
 npm run db:generate && npm run build
 npm run db:migrate && npm run db:seed
-npm test                           # 134건
+npm test                           # 173건
 npm start                          # http://127.0.0.1:4000/health/ready
 ```
 
@@ -111,7 +111,7 @@ cp .env.example .env.local
 npm ci
 npm run lint    # oxlint. 규칙은 .oxlintrc.json
 npm run build
-npm test        # 14건. 테스트가 API와 Next.js 서버를 띄운다
+npm test        # 37건. 테스트가 API와 Next.js 서버를 띄운다
 npm run dev     # 수동 확인
 ```
 
