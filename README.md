@@ -21,7 +21,7 @@
 | 네트워크 정책 | `k8s/` | kind와 Cilium으로 웹 앱에 적용해 검증 |
 | v2의 의도된 결함 | [docs/v2-defects.md](docs/v2-defects.md) | 8개를 모두 다뤘습니다. 진단 보고서: [결함 1](docs/diagnosis/defect-1.md), [결함 2](docs/diagnosis/defect-2.md), [결함 3](docs/diagnosis/defect-3.md), [결함 4](docs/diagnosis/defect-4.md), [결함 5](docs/diagnosis/defect-5.md), [결함 6](docs/diagnosis/defect-6.md), [결함 7](docs/diagnosis/defect-7.md), [결함 8](docs/diagnosis/defect-8.md) |
 
-다음 순서는 `v2/09-web-enroll`(웹의 신청하기와 취소, 결함 5·7)입니다.
+다음 순서는 `v2/10-readme`(README 개편)입니다.
 
 ### API의 권한 표
 
