@@ -159,6 +159,16 @@ node .github/scripts/defects/defect-7.mjs
 
 ![결함 상태의 수강생 명단 화면: 메모가 출력된 칸의 <img> 뒤에 "스크립트가 실행됨"이 보임](images/defect-7-roster-defect.png)
 
+같은 화면에서 개발자 도구의 Console에 `document.cookie`를 입력하면 빈 문자열이 나옵니다. 요청 2의 응답에서 `session`, `refresh`, `csrf` 쿠키에 `HttpOnly` 속성이 있기 때문입니다. `HttpOnly` 속성이 있는 쿠키는 `document.cookie`에 포함되지 않습니다. 그래서 공격자가 삽입한 스크립트는 `document.cookie`로 access token을 읽을 수 없습니다. `session` 쿠키의 `HttpOnly` 속성은 결함 4의 조치입니다([결함 4 보고서 4.2절](defect-4.md#42-적용한-조치)).
+
+```
+''
+```
+
+![결함 상태의 Console: document.cookie가 빈 문자열을 반환함](images/defect-7-roster-defect-cookie.png)
+
+화면은 2026-12-25에 로컬 브라우저(Chrome 158)의 시크릿 창에서 확인했습니다. `HttpOnly` 속성은 공격자가 삽입한 스크립트의 실행을 막지 않습니다. 위 캡처의 화면에도 "스크립트가 실행됨"이 보입니다. Console의 404 오류는 브라우저가 `<img src="x">`의 이미지를 불러오지 못한 기록입니다. 위 캡처에서 전화번호는 모자이크로 가렸습니다.
+
 ## 3. 원인
 
 ### 3.1 원인 코드
