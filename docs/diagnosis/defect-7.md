@@ -307,7 +307,7 @@ flowchart TB
 - **방안 3 (`react/no-danger` lint 규칙)**: oxlint의 `react/no-danger` 규칙을 추가합니다. `dangerouslySetInnerHTML` 속성을 쓴 코드가 있으면 CI의 lint 단계가 실패합니다. 방안 2의 코드 한 행에는 예외 주석을 둡니다. 방안 2와 함께 적용합니다.
 
 ```mermaid
-flowchart TB
+flowchart LR
   subgraph d["결함 상태"]
     direction TB
     d1["Next.js 서버가 메모를<br/>HTML sanitization 없이<br/>출력함"] --> d2["브라우저가 메모를<br/>HTML로 읽음"]
@@ -323,6 +323,8 @@ flowchart TB
     b1["Next.js 서버가 메모를<br/>sanitize한 뒤에<br/>출력함"] --> b2["브라우저가 메모를<br/>HTML로 읽음"]
     b2 --> b3["굵은 글자가 보임<br/>공격자가 삽입한 스크립트가<br/>실행되지 않음"]
   end
+  d ~~~ p1
+  p1 ~~~ p2
 
   classDef safe fill:#E1F5EE,stroke:#0F6E56,color:#04342C
   classDef danger fill:#FCEBEB,stroke:#A32D2D,color:#501313
