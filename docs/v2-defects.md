@@ -117,8 +117,8 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **분류**: A01 Broken Access Control / CWE-352 (CSRF)
 - **어떻게 생기는가**: 웹에 신청 취소를 `GET /api/enrollments/:id/cancel`로 만듭니다. 쿠키가 `SameSite=Lax`여도 브라우저는 다른 사이트에서 시작된 최상위 GET 이동에는 쿠키를 붙입니다.
 - **왜 위험한가**: 로그인한 사용자가 다른 사이트의 링크를 누르거나 그 사이트가 페이지를 이동시키면, 사용자가 의도하지 않은 취소가 그 사용자의 권한으로 실행됩니다.
-- **수정 방향**: 웹은 상태를 변경하는 요청을 POST와 DELETE로만 받습니다. 로그인 경로에 있는 CSRF 방어(`Content-Type` 헤더와 `Origin` 헤더 확인)를 공통 함수로 옮겨 신청을 취소하는 경로(`DELETE /api/enrollments/:id`)에도 적용합니다.
-- **검증 테스트**: `GET /api/enrollments/e1/cancel` → 404 또는 405(구현할 때 정합니다), 본인의 `DELETE /api/enrollments/e1` → 204, 다른 출처에서 온 DELETE → 403.
+- **수정 방향**: 웹은 상태를 변경하는 요청을 POST와 DELETE로만 받습니다. `GET /api/enrollments/:id/cancel`을 없애고 신청 취소를 `DELETE /api/enrollments/:id`로 받습니다. 로그인 경로에 있는 `Origin` 헤더 확인을 공통 함수 `rejectByOrigin`으로 옮겨 신청 취소에도 적용합니다(커밋 [`b0e180e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b0e180e), 태그 `v2-fix-5`). 수정 태그 뒤의 커밋 [`b7c8e15`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b7c8e15)에서 CSRF token 확인(`rejectByCsrfToken`)을 추가합니다. 비교한 방안은 [결함 5 보고서](diagnosis/defect-5.md) 4.1절에 있습니다.
+- **검증 테스트**: [`apps/web/tests/cancel.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs)가 `student5`로 강의 `c4`를 신청한 뒤 세 가지를 확인합니다. `GET /api/enrollments/:id/cancel` → 404 또는 405([54행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs#L54). 수정 상태의 Next.js 서버는 404로 응답합니다), 본인의 `DELETE /api/enrollments/:id` → 204([65행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs#L65)), `Origin` 헤더가 `https://evil.example`인 DELETE → 403([76행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs#L76)).
 - **브랜치**: `v2/09-web-enroll`
 - **API와의 관계**: API는 쿠키가 아니라 `Authorization` 헤더의 토큰으로 인증합니다. 브라우저가 이 헤더를 자동으로 붙이지 않으므로 이 결함은 쿠키를 쓰는 웹 계층에서 다룹니다.
 
@@ -160,7 +160,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 | 2 | 인증 누락 (경로의 앞부분만 비교) | `v2/05-authorization` | `v2-defect-2` | `v2-fix-2` | 수정함. [보고서](diagnosis/defect-2.md) |
 | 3 | 서버 로그에 비밀번호와 토큰이 남음 | `v2/06-logging` | `v2-defect-3` | `v2-fix-3` | 수정함. [보고서](diagnosis/defect-3.md) |
 | 4 | 페이지의 스크립트가 토큰을 읽을 수 있음 (쿠키를 `httpOnly` 없이 설정) | `v2/08-web-to-api` | `v2-defect-4` | `v2-fix-4` | 수정함. [보고서](diagnosis/defect-4.md) |
-| 5 | 상태 변경을 GET으로 받음 | `v2/09-web-enroll` | 미정 | 미정 | 계획 |
+| 5 | 상태 변경을 GET으로 받음 | `v2/09-web-enroll` | `v2-defect-5` | `v2-fix-5` | 수정함. [보고서](diagnosis/defect-5.md) |
 | 6 | SQL 인젝션 | `v2/07-enroll-create` | `v2-defect-6` | `v2-fix-6` | 수정함. [보고서](diagnosis/defect-6.md) |
 | 7 | 저장형 XSS | `v2/09-web-enroll` | `v2-defect-7` | `v2-fix-7` | 수정함. [보고서](diagnosis/defect-7.md) |
 | 8 | IDOR (request body의 사용자 id 신뢰) | `v2/07b-enroll-create` | `v2-defect-8` | `v2-fix-8` | 수정함. [보고서](diagnosis/defect-8.md) |
