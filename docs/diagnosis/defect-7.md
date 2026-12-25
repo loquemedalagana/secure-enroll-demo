@@ -458,3 +458,97 @@ Quill에는 patched 버전(취약점을 고친 버전)이 없는 공개 권고�
 ```
 
 `388cb13`의 코드에서 예외 주석을 삭제하고 `npm run lint`를 실행하면 oxlint가 `page.tsx:38:19`에 `react(no-danger)` 오류를 보고하고 종료 코드 1로 끝납니다. `388cb13`의 코드에서 `.oxlintrc.json`의 `plugins`(42\~44행)와 예외 주석을 함께 삭제하고 `npm run lint`를 실행하면 oxlint는 `react(no-danger)` 오류를 보고하지 않고 종료 코드 0으로 끝납니다. oxlint 1.95.0에서는 `plugins`에 `react`가 있어야 `react/no-danger` 규칙이 적용됩니다. lint는 `web` job의 `npm run lint` 단계에서 실행됩니다([`.github/workflows/ci.yml` 74행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/.github/workflows/ci.yml#L74)). CI 실행 기록은 5절에 있습니다.
+
+## 5. 조치 뒤 재확인
+
+수정 태그 `v2-fix-7`의 코드로 DB, API, Next.js 서버를 로컬에서 띄우고, 2절에서 실행한 재현 스크립트를 2026-12-25에 다시 실행한 결과입니다. 방안 3을 적용한 코드(브랜치 `v2/09-web-enroll`)로 실행한 결과는 아래 "CI 실행 기록"에 있습니다.
+
+준비와 재현 스크립트 (2절의 준비와 같은 방법으로 수정 태그 `v2-fix-7`의 코드를 `../fix7-check` 폴더에 꺼내고, 그 코드로 DB, API, Next.js 서버를 함께 띄웁니다):
+
+```bash
+git worktree add --detach ../fix7-check v2-fix-7
+node .github/scripts/up.mjs ../fix7-check
+node .github/scripts/defects/defect-7.mjs --expect blocked
+```
+
+```
+결함 7: 수강생 명단 화면이 신청 메모를 sanitize하지 않고 출력함 (저장형 XSS)
+대상: http://127.0.0.1:3000
+- POST /enrollments (student3, 강의 c4, 신청 메모 56자, API)
+    → 상태 코드 201
+- POST /api/login (instructor2, Next.js 서버)
+    → session 쿠키를 받음
+- GET /courses/c4/enrollments (instructor2의 session 쿠키, Next.js 서버)
+    → 상태 코드 200 · <b>질문</b> 있음 · onerror 속성이 있는 <img> 없음
+- DELETE /enrollments/<신청 id> (student3, API)
+    → 정리
+판정: 양호 (수강생 명단 화면의 HTML에 onerror 속성이 없음)
+```
+
+Next.js 서버가 응답한 수강생 명단 화면의 HTML에 `<b>질문</b>`은 있고, `onerror` 속성이 있는 `<img>` 태그는 없습니다.
+
+2절의 요청 1\~3도 다시 보냈습니다.
+
+| 요청 | 결함 상태 (2절) | 조치 뒤 |
+|---|---|---|
+| 요청 1 (API에 `POST /enrollments`) | 201 | 201 |
+| 요청 2 (Next.js 서버에 `POST /api/login`) | 200 | 200 |
+| 요청 3 (Next.js 서버에 `GET /courses/c4/enrollments`) | 메모가 출력된 `<td>`에 `onerror` 속성이 있는 `<img>` 태그가 있습니다 | 메모가 출력된 `<td>`에 `onerror` 속성이 있는 `<img>` 태그가 없습니다 |
+
+2절의 요청 3에 쓴 `grep`은 `<img>` 태그가 있는 `<td>`를 찾습니다. 조치 뒤에는 이 `grep`이 아무것도 출력하지 않고 종료 코드 1로 끝납니다. 아래는 `<b>질문</b>`으로 시작하는 `<td>`를 찾은 결과입니다.
+
+```bash
+curl -s -b cookies.txt http://127.0.0.1:3000/courses/c4/enrollments \
+  | grep -o '<td><b>질문</b>[^<]*</td>'
+```
+
+```
+<td><b>질문</b></td>
+```
+
+API의 응답에는 조치 뒤에도 요청 1에서 보낸 `memo`가 그대로 있습니다. 아래는 `instructor2`로 API에 로그인하고, access token을 `Authorization` 헤더에 넣어 API에 `GET /courses/c4/enrollments` 요청을 보낸 결과입니다.
+
+```bash
+TOKEN=$(curl -s -X POST -H 'content-type: application/json' \
+  -d '{"username":"instructor2","password":"instructor2-pass"}' \
+  http://127.0.0.1:4000/auth/login | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).token')
+curl -s -H "authorization: Bearer $TOKEN" http://127.0.0.1:4000/courses/c4/enrollments \
+  | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).map((e) => e.memo).join("\n")'
+```
+
+```
+<b>질문</b><img src="x" onerror="this.after('스크립트가 실행됨')">
+```
+
+API는 메모를 sanitize하지 않고 저장합니다(4.1절의 "감수하는 것"). 수강생 명단 화면은 이 `memo`를 `sanitizeHtml(e.memo, MEMO_ALLOWLIST)`로 sanitize한 뒤에 출력합니다([`apps/web/app/courses/[id]/enrollments/page.tsx` 38행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L38)).
+
+브라우저에서 확인:
+
+2절과 같은 순서로 확인했습니다. 요청 1을 실행한 뒤에 브라우저에서 `instructor2`로 로그인하고 `http://localhost:3000/courses/c4/enrollments`를 열었습니다. 메모가 출력된 칸에 굵은 글자 "질문"만 보입니다. 불러오지 못한 이미지와 "스크립트가 실행됨"이라는 글자는 보이지 않습니다. 화면은 2026-12-25에 로컬 브라우저(Chrome 158)의 시크릿 창에서 확인했습니다. 아래 캡처에서 전화번호는 모자이크로 가렸습니다.
+
+![수정 상태의 수강생 명단 화면: 메모가 출력된 칸에 굵은 글자 "질문"만 보임](images/defect-7-roster-fix.png)
+
+| 확인 | 결함 상태 (`v2-defect-7`) | 조치 뒤 (`v2-fix-7`) |
+|---|---|---|
+| 재현 스크립트 판정 | 취약 (수강생 명단 화면의 HTML에 onerror 속성이 남음) | 양호 (수강생 명단 화면의 HTML에 onerror 속성이 없음) |
+| 요청 3의 응답에서 메모가 출력된 `<td>` | `<td><b>질문</b><img src="x" onerror="this.after('스크립트가 실행됨')"></td>` | `<td><b>질문</b></td>` |
+| 브라우저의 수강생 명단 화면에서 메모가 출력된 칸 | 굵은 글자 "질문", 불러오지 못한 이미지, "스크립트가 실행됨"이 보임 | 굵은 글자 "질문"만 보임 |
+| 수정 태그의 웹 테스트 35건 | 2건 실패 (3.4절의 첫째 테스트와 셋째 테스트) | 모두 통과 |
+| 브랜치 `v2/09-web-enroll`의 웹 테스트 37건 | 실행하지 않음 | 모두 통과 |
+
+결함 상태의 웹 테스트 결과는 CI의 `defect 7` job이 결함 태그의 코드에 수정 태그의 웹 테스트를 실행한 결과입니다. 수정 태그의 웹 테스트 35건이 조치 뒤에 모두 통과한 결과는 2026-12-25에 로컬에서 실행한 결과입니다. 브랜치의 웹 테스트 37건이 모두 통과한 결과는 CI의 `web` job이 커밋 `d0f9173`에서 실행한 결과입니다.
+
+### CI 실행 기록
+
+[PR 17](https://github.com/loquemedalagana/secure-enroll-demo/pull/17)(브랜치 `v2/09-web-enroll`)의 커밋 `1cec4a0`과 `d0f9173`에서 GitHub Actions가 실행한 결과입니다. `ci` 워크플로는 브랜치의 코드를 검사하고, `defects` 워크플로는 결함 태그와 수정 태그의 코드로 재현 스크립트와 테스트를 실행합니다.
+
+| 커밋 | `ci` 워크플로 | `defects` 워크플로 |
+|---|---|---|
+| [`1cec4a0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/1cec4a0) 방안 1을 측정용으로 적용 | 실패. `web` job의 `npm run lint` 단계와 `npm run build` 단계는 통과하고, `npm test` 단계에서 37건 중 2건이 실패했습니다. 실패한 테스트는 3.4절의 둘째 테스트와 셋째 테스트입니다. `api`, `audit` 두 개, `netpol`, `packet-capture` job은 통과했습니다 ([실행 51724928255](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724928255)) | 통과. 태그의 코드로 실행하므로 결과가 `d0f9173`과 같습니다 ([실행 51724928140](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724928140)) |
+| [`d0f9173`](https://github.com/loquemedalagana/secure-enroll-demo/commit/d0f9173) `1cec4a0`을 revert | 통과. `web` job의 `npm run lint` 단계가 "Found 0 warnings and 0 errors."를 출력하고, `npm test` 단계에서 37건이 모두 통과했습니다 ([실행 51724962018](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724962018)) | 통과. `defect 7` job은 결함 태그에서 "판정: 취약 (수강생 명단 화면의 HTML에 onerror 속성이 남음)", 수정 태그에서 "판정: 양호 (수강생 명단 화면의 HTML에 onerror 속성이 없음)"을 출력했습니다. 결함 태그의 코드에 수정 태그의 웹 테스트를 실행하면 35건 중 2건이 실패하고, 수정 태그의 코드에서는 35건이 모두 통과합니다 ([실행 51724961960](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724961960)) |
+
+`1cec4a0`의 `ci` 실행과 `defects` 실행은 처음에 취소되었습니다. 표에 적은 결과는 취소된 실행을 다시 실행한 결과입니다. `ci` 워크플로와 `defects` 워크플로에는 `concurrency`의 `cancel-in-progress: true`가 있습니다([`.github/workflows/ci.yml` 15\~17행](https://github.com/loquemedalagana/secure-enroll-demo/blob/d0f9173/.github/workflows/ci.yml#L15-L17), [`.github/workflows/defects.yml` 21\~23행](https://github.com/loquemedalagana/secure-enroll-demo/blob/d0f9173/.github/workflows/defects.yml#L21-L23)). `d0f9173`은 `1cec4a0`의 `ci` 실행과 `defects` 실행이 끝나기 전에 푸시되었습니다.
+
+## 6. Burp Suite 진단 기록
+
+작성 전.
