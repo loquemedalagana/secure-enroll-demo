@@ -8,6 +8,7 @@
 |---|---|---|
 | `web` (v1의 `test`) | `apps/api`(Nest.js)를 빌드하고 runner 안의 PostgreSQL(service container)에 마이그레이션과 seed를 적용한 뒤, `apps/web`(Next.js)에서 `npm ci` → `npm run lint` → `npm run build` → `npm test` 14건(권한 매트릭스 10건 + 로그인 CSRF 방어 3건 + 쿠키 보안 속성 1건) 실행 | `contents: read` |
 | `api` | runner 안의 PostgreSQL(service container)에 `apps/api`의 마이그레이션과 seed를 적용하고 `npm test` 138건 실행 | `contents: read` |
+| `packet-capture` | 도커 네트워크에 DB, API, Next.js 서버 컨테이너를 띄우고 [`.github/scripts/packet-capture.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/83f00b8/.github/scripts/packet-capture.mjs)로 구간 2(Next.js 서버와 API 사이)와 구간 3(API와 DB 사이)의 패킷을 캡처. 비밀번호, access token, refresh token이 포함된 횟수를 세고, 기대한 결과와 다르면 실패. 결과 표는 Summary에 남김 | `contents: read` |
 | `audit (web)`, `audit (api)` | `.github/scripts/audit-gate.mjs`로 앱별 `npm audit` 결과를 앱별 예외 목록과 대조 | `contents: read` |
 | `netpol` | runner 안에 kind 클러스터를 만들고 `k8s/up.sh` → `k8s/verify/run.mjs`로 네트워크 정책과 앱 인가를 함께 확인. 앱의 이미지는 커밋 `a01429e`의 `apps/web`으로 빌드. 결과 표는 Summary에 남김 | `contents: read` |
 
@@ -27,11 +28,15 @@ flowchart LR
   subgraph netpol["netpol · 네트워크 정책"]
     n1["kind · Cilium CLI<br/>체크섬 확인"] --> n2["k8s/up.sh<br/>클러스터 · 배포"] --> n3["k8s/verify/run.mjs<br/>기준선 · 매트릭스"] --> n4["Summary에<br/>결과 표를 남김"]
   end
+  subgraph pcap["packet-capture · 패킷 캡처"]
+    c1["API 빌드<br/>웹 빌드"] --> c2["packet-capture.mjs<br/>구간 2와 구간 3의<br/>패킷에서 값을 셈"] --> c3["Summary에<br/>결과 표를 남김"]
+  end
 
   trig --> t1
   trig --> p1
   trig --> a1
   trig --> n1
+  trig --> c1
 
   classDef app fill:#ddf4ff,stroke:#0969da,color:#0a3069
   classDef supply fill:#fff1d6,stroke:#9a6700,color:#4d2d00
@@ -39,20 +44,21 @@ flowchart LR
   classDef neutral fill:#f6f8fa,stroke:#57606a,color:#24292f
   class t1,t4,t2,t3,p1,p2,p3,p4 app
   class a1 supply
-  class n1,n2,n3,n4 net
+  class n1,n2,n3,n4,c1,c2,c3 net
   class trig neutral
   style web fill:#ffffff,stroke:#57606a,color:#24292f
   style api fill:#ffffff,stroke:#57606a,color:#24292f
   style audit fill:#ffffff,stroke:#57606a,color:#24292f
   style netpol fill:#ffffff,stroke:#57606a,color:#24292f
+  style pcap fill:#ffffff,stroke:#57606a,color:#24292f
 ```
 
-GitHub Actions는 `web`, `api`, `audit`, `netpol` 잡을 서로 기다리지 않고 따로 실행합니다. GitHub Actions는 `audit` 잡을 `apps/web`과 `apps/api`에 한 번씩 실행합니다.
+GitHub Actions는 `web`, `api`, `packet-capture`, `audit`, `netpol` 잡을 서로 기다리지 않고 따로 실행합니다. GitHub Actions는 `audit` 잡을 `apps/web`과 `apps/api`에 한 번씩 실행합니다.
 
 - 회색 상자는 CI를 시작하는 이벤트(`main`의 push와 pull request)를 나타냅니다.
 - 파란색 상자는 `web`의 lint 단계와, `web`(Next.js)과 `api`(Nest.js)를 빌드하고 테스트하는 단계를 나타냅니다.
 - 주황색 상자는 의존성을 확인하는 단계를 나타냅니다.
-- 초록색 상자는 네트워크 정책을 확인하는 단계를 나타냅니다.
+- 초록색 상자는 네트워크 정책을 확인하는 단계와 패킷을 캡처하는 단계를 나타냅니다.
 
 - 트리거: `main`의 push와 pull request, 그리고 Actions 탭의 수동 실행(`workflow_dispatch`). v1 브랜치(`vulnerable`, `fixed`, `k8s-netpol`)는 ruleset `v1-frozen`이 변경을 금지하므로, v1 브랜치에서 push로 CI가 실행되는 일은 없습니다. `vulnerable`은 의도된 결함 때문에 테스트 4건이 실패하는 것이 정상이라 자동 실행 대상이 아닙니다.
 - 잡을 나눠서, 하나가 실패해도 나머지 결과는 따로 보이게 했습니다.
@@ -73,6 +79,7 @@ GitHub Actions는 `web`, `api`, `audit`, `netpol` 잡을 서로 기다리지 않
 | 내려받는 도구(kind, Cilium CLI)를 버전과 SHA-256으로 고정 | 릴리스 파일이 바뀌거나 다른 파일로 바꿔치기됨 | 버전을 올릴 때마다 체크섬도 직접 갱신해야 함 | kind v0.33.0과 Cilium CLI v0.20.1 자체의 결함([`.github/workflows/ci.yml` 168~171행](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/.github/workflows/ci.yml#L168-L171)). runner에 미리 설치된 docker와 kubectl은 고정하지 않음 |
 | 컨테이너 이미지를 다이제스트로 고정(Node 베이스, kind 노드) | 같은 태그가 다른 이미지를 가리키게 됨 | 베이스 이미지의 보안 패치가 자동으로 들어오지 않음 | Cilium 이미지는 직접 고정하지 않고, 고정한 버전(1.20.1)의 설치 차트가 지정한 다이제스트를 따름 |
 | 앱 이미지를 레지스트리에 푸시하지 않고 `kind load`로만 전달 | 빌드한 이미지가 외부에 공개되거나 다른 곳에서 당겨짐 | runner마다 이미지를 새로 빌드해야 함 | — |
+| `packet-capture` 잡이 pcap 파일을 임시 폴더에만 저장하고 끝나기 전에 삭제. artifact로 올리지 않음. 스크립트는 값을 출력하지 않고 횟수만 출력. 컨테이너 이미지 세 개(PostgreSQL, Node, `nicolaka/netshoot`)는 다이제스트로 고정([32\~34행](https://github.com/loquemedalagana/secure-enroll-demo/blob/83f00b8/.github/scripts/packet-capture.mjs#L32-L34)) | pcap 파일에 포함된 access token, refresh token, 비밀번호, 전화번호가 artifact나 로그로 공개됨 | 실패한 실행의 패킷을 나중에 열어 볼 수 없음 | `packet-capture`는 ruleset `main`의 필수 점검 5건에 없어서, 이 잡이 실패해도 `main`에 병합할 수 있음. 구간 2의 패킷에 비밀번호와 토큰이 평문으로 포함되는 것은 그대로임([`v2-defects.md` 5절](v2-defects.md)) |
 | `timeout-minutes`, `concurrency` | 멈춘 잡이 runner를 계속 점유함, 같은 브랜치의 중복 실행 | 오래 걸리는 정상 실행이 중단될 수 있음 | — |
 | ruleset `main`이 pull request와 필수 점검 5건(`web`, `api`, `netpol`, `audit (web)`, `audit (api)`)을 요구하고 강제 푸시와 삭제를 금지 | CI가 실패한 변경이 `main`에 병합됨, `main`의 이력이 덮어써짐 | 문서 한 줄을 고칠 때도 pull request를 만들고 CI 통과를 기다려야 함 | 필요한 승인 수가 0이라 작성자가 혼자 병합할 수 있음 |
 | ruleset `tags`와 `v1-frozen`이 태그와 v1 브랜치(`vulnerable`, `fixed`, `k8s-netpol`)의 변경과 삭제를 금지 | 결함 태그와 수정 태그, v1 브랜치가 다른 커밋을 가리키게 됨 | 잘못 만든 태그를 지우거나 옮길 수 없음 | — |
@@ -91,6 +98,8 @@ GitHub Actions는 `web`, `api`, `audit`, `netpol` 잡을 서로 기다리지 않
 - **모든 예외에 만료일(2027-01-31)이 있습니다.** 만료되면 CI가 실패해서, 위험 수용을 다시 판단하게 만듭니다. 패치는 바로 적용합니다. 메이저 업그레이드는 계획을 세우고, 업그레이드할 때까지 해당 권고를 예외 목록에 둡니다.
 - **판단할 수 없으면 실패합니다(fail-closed).** 레지스트리 장애 등으로 `npm audit`이 실패하면 CI도 실패합니다. 가용성을 일부 포기하는 대신, 권고를 확인하지 못한 채 CI가 통과하는 일을 없앴습니다.
 - 목록에 있지만 더 이상 보고되지 않는 예외는 경고만 하고 통과시킵니다. 의존성을 올린 직후 CI가 실패하지 않게 하기 위해서입니다.
+
+**patched 버전이 있는 권고.** patched 버전이 있는 권고는 예외 목록에 넣지 않고 버전을 올립니다. 2026-12-01에 공개된 GHSA-ghv9-86vm-4v8m(critical, `cross-spawn` 7.0.0 이상 7.1.0 미만)은 `apps/api`의 `prisma@7.10.1` → `@prisma/dev` → `foreground-child` → `cross-spawn@7.0.6`에서 보고됐습니다. `apps/api/package-lock.json`에서 `cross-spawn`만 `7.1.2`로 올렸습니다(커밋 [`e0f87df`](https://github.com/loquemedalagana/secure-enroll-demo/commit/e0f87df)). `apps/api/package.json`은 바꾸지 않았습니다. `effect`와 `mysql2`는 `overrides`로 버전을 바꿨습니다([`decisions.md`](decisions.md) 7번, 12번). `.github/audit-exceptions.api.json`의 `exceptions`는 빈 배열입니다.
 
 ## 4. 검증 (로컬에서 직접 실행)
 
