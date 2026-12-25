@@ -171,6 +171,9 @@
 | preflight 요청 | CORS 사전 요청 | 브라우저가 일부 cross-origin 요청을 보내기 전에 서버에 먼저 보내는 `OPTIONS` 요청입니다. CORS가 정한 절차입니다. 문서마다 처음 한 번은 "preflight 요청(브라우저가 일부 cross-origin 요청을 보내기 전에 서버에 먼저 보내는 `OPTIONS` 요청)"이라고 뜻을 함께 적습니다 |
 | CSRF token | CSRF 토큰 | access token, refresh token과 같이 token의 이름은 영문 그대로 씁니다 |
 | 컬럼 | 열 | DB 테이블의 column입니다. DB를 말하는 문장에는 항상 "컬럼"이라고 씁니다. "`enrollments` 테이블의 `memo` 컬럼"이라고 씁니다. DB의 row는 "행"이라고 씁니다. "열"은 문서의 표에만 씁니다 |
+| 구간 2, 구간 3 | 홉, 레그, 링크 | 패킷이 지나는 두 프로세스 사이를 부르는 말입니다. 구간 2는 Next.js 서버와 API 사이이고, 구간 3은 API와 DB 사이입니다. 문서마다 처음 한 번은 "Next.js 서버와 API 사이(구간 2)"라고 두 끝을 함께 적습니다 |
+| 패킷을 캡처하다, 패킷 캡처 | 패킷을 뜨다, 스니핑, 덤프 | `nicolaka/netshoot` 컨테이너 안의 `tcpdump`로 한 구간의 패킷을 pcap 파일에 저장하는 일입니다(`.github/scripts/packet-capture.mjs`) |
+| 최상위 GET 이동(top-level navigation) | 최상위 이동, 톱레벨 내비게이션 | 브라우저의 주소 표시줄에 보이는 페이지가 GET 요청으로 다른 URL로 바뀌는 일입니다. 링크를 누르거나 `location.href`를 바꾸면 생깁니다. `SameSite=Lax`인 쿠키는 cross-site 요청 가운데 최상위 GET 이동에만 포함됩니다 |
 
 - 표준 용어는 풀어 쓰지 않습니다: 시행 지점(PEP), 판단(PE), RBAC, ABAC, IDOR, request body.
 - 영문으로 쓰는 개발 용어는 한자어로 옮기지 않고 영문 그대로 씁니다: raw 쿼리, mock, request body, prepared statement. 문장을 고칠 때 옮긴 말이 남아 있으면 문장과 함께 고칩니다.
