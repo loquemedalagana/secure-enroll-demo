@@ -14,12 +14,12 @@
 
 | 구성 | 위치 | 상태 |
 |---|---|---|
-| 웹 (Next.js 14) | `apps/web` | Next.js 서버가 로그인 요청에 포함된 아이디와 비밀번호를 API에 보내고, 신청 조회도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. lint(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`를 사용한 곳을 오류로 보고합니다. 테스트 14건 |
-| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 138건 |
+| 웹 (Next.js 14) | `apps/web` | Next.js 서버가 로그인 요청에 포함된 아이디와 비밀번호를 API에 보내고, 신청 조회도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. lint(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`, `dangerouslySetInnerHTML`을 사용한 곳을 오류로 보고합니다. 테스트 37건 |
+| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 173건 |
 | DB (PostgreSQL 18) | `compose.yaml`, `apps/api/prisma` | Prisma 마이그레이션과 더미 seed |
-| CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현. 결함 4는 Next.js 서버도 띄움 |
+| CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `packet-capture`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현. 결함 4, 결함 5, 결함 7은 Next.js 서버도 띄움 |
 | 네트워크 정책 | `k8s/` | kind와 Cilium으로 웹 앱에 적용해 검증 |
-| v2의 의도된 결함 | [docs/v2-defects.md](docs/v2-defects.md) | 8개 중 6개를 다뤘습니다. 진단 보고서: [결함 1](docs/diagnosis/defect-1.md), [결함 2](docs/diagnosis/defect-2.md), [결함 3](docs/diagnosis/defect-3.md), [결함 4](docs/diagnosis/defect-4.md), [결함 6](docs/diagnosis/defect-6.md), [결함 8](docs/diagnosis/defect-8.md) |
+| v2의 의도된 결함 | [docs/v2-defects.md](docs/v2-defects.md) | 8개를 모두 다뤘습니다. 진단 보고서: [결함 1](docs/diagnosis/defect-1.md), [결함 2](docs/diagnosis/defect-2.md), [결함 3](docs/diagnosis/defect-3.md), [결함 4](docs/diagnosis/defect-4.md), [결함 5](docs/diagnosis/defect-5.md), [결함 6](docs/diagnosis/defect-6.md), [결함 7](docs/diagnosis/defect-7.md), [결함 8](docs/diagnosis/defect-8.md) |
 
 다음 순서는 `v2/09-web-enroll`(웹의 신청하기와 취소, 결함 5·7)입니다.
 
@@ -72,7 +72,7 @@ git diff vulnerable fixed -- app lib middleware.ts   # 인가 구조가 어떻�
 git diff vulnerable fixed -- tests                   # 무엇으로 검증했는지
 ```
 
-v2의 결함은 결함 태그(`v2-defect-N`)와 수정 태그(`v2-fix-N`) 한 쌍으로 확인합니다. 지금은 결함 1~4, 6, 8의 태그가 있습니다. 결함 하나를 다루는 PR에서 태그 한 쌍을 추가합니다.
+v2의 결함은 결함 태그(`v2-defect-N`)와 수정 태그(`v2-fix-N`) 한 쌍으로 확인합니다. 지금은 결함 1~8의 태그가 있습니다. 결함 하나를 다루는 PR에서 태그 한 쌍을 추가합니다.
 ```bash
 git diff v2-defect-N v2-fix-N -- apps                # 결함 N을 어떻게 고쳤는지
 git checkout v2-defect-N                             # 결함 N의 상태 재현
