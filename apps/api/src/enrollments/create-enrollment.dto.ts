@@ -5,6 +5,7 @@ import { IsString, Length, Matches, MaxLength, ValidateIf } from 'class-validato
 export class CreateEnrollmentDto {
   @IsString()
   @Length(1, 64)
+  @Matches(/^[^\0]*$/)
   courseId!: string;
 
   // 개인정보(전화번호)의 예로 둔 필드다. 형식(010-0000-0000)만 확인한다.
@@ -18,5 +19,6 @@ export class CreateEnrollmentDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @MaxLength(500)
+  @Matches(/^[^\0]*$/)
   memo?: string;
 }

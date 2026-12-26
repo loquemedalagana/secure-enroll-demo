@@ -173,6 +173,7 @@ test('수강생 명단 3: API는 다른 강의를 담당하는 강사의 요청�
 test('수강생 명단 4: API는 존재하지 않는 강의 id로 온 요청에 404로 응답함', async () => {
   const res = await get('/courses/no-such-id/enrollments', auth.admin1);
   assert.equal(res.status, 404);
+  assert.equal((await get('/courses/c1%00/enrollments', auth.admin1)).status, 404);
   assert.deepEqual(await res.json(), { error: 'not_found' });
 });
 

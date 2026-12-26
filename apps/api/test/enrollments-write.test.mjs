@@ -66,6 +66,7 @@ test('신청 취소: API는 담당 강사의 취소 요청에 403으로 응답�
 test('신청 취소: API는 존재하지 않는 신청 id로 온 요청에 404로 응답함', async () => {
   const res = await call('DELETE', '/enrollments/no-such-id', auth.admin1);
   assert.equal(res.status, 404);
+  assert.equal((await call('DELETE', '/enrollments/e1%00', auth.admin1)).status, 404);
   assert.deepEqual(await res.json(), { error: 'not_found' });
 });
 
@@ -120,7 +121,9 @@ test('입력값 검증: API는 잘못된 형식의 request body에 400으로 응
   assert.equal((await enroll('student3', 'c4', { phone: '01000000003' })).status, 400);
   assert.equal((await enroll('student3', 'c4', { courseId: 4 })).status, 400);
   assert.equal((await enroll('student3', 'c4', { role: 'admin' })).status, 400);
+  assert.equal((await enroll('student3', 'c4', { courseId: 'c4\0' })).status, 400);
   assert.equal((await enroll('student3', 'c4', { memo: null })).status, 400);
+  assert.equal((await enroll('student3', 'c4', { memo: '메모\0' })).status, 400);
   assert.equal((await enroll('student3', 'c4', { memo: 1 })).status, 400);
   assert.equal((await enroll('student3', 'c4', { memo: 'a'.repeat(501) })).status, 400);
   assert.equal((await call('POST', '/enrollments', auth.student3, {})).status, 400);

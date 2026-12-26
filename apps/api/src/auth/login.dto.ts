@@ -1,4 +1,4 @@
-import { IsString, Length } from 'class-validator';
+import { IsString, Length, Matches } from 'class-validator';
 
 // LoginDto에 없는 필드가 포함된 요청은 전역 ValidationPipe가 400으로 거부한다.
 // 길이 상한(username 64자, password 128자)을 넘는 값도 전역 ValidationPipe가 400으로 거부한다.
@@ -6,6 +6,7 @@ import { IsString, Length } from 'class-validator';
 export class LoginDto {
   @IsString()
   @Length(1, 64)
+  @Matches(/^[^\0]*$/)
   username!: string;
 
   @IsString()

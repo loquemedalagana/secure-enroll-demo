@@ -52,6 +52,7 @@ test('신청 한 건: API는 관리자의 요청에 200으로, 존재하지 않�
   assert.equal((await get('/enrollments/e3', auth.admin1)).status, 200);
   const missing = await get('/enrollments/no-such-id', auth.admin1);
   assert.equal(missing.status, 404);
+  assert.equal((await get('/enrollments/e1%00', auth.admin1)).status, 404);
   assert.deepEqual(await missing.json(), { error: 'not_found' });
 });
 

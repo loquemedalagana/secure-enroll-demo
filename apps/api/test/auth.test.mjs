@@ -64,6 +64,11 @@ test('입력값 검증: API는 로그인 요청의 username이 문자열이 아�
   }
 });
 
+test('입력값 검증: API는 로그인 요청의 username에 널 바이트가 포함되어 있으면 400으로 응답함', async () => {
+  const res = await login({ username: 'student1\0', password: 'student1-pass' });
+  assert.equal(res.status, 400);
+});
+
 test('입력값 검증: API는 상한보다 긴 비밀번호를 받으면 400으로 응답하고, 오류 응답에 입력값을 포함하지 않음', async () => {
   const secret = 'S3cret-value-that-must-not-echo';
   const res = await login({ username: 'student1', password: secret.repeat(10) });
