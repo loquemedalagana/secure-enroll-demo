@@ -45,10 +45,10 @@ export default function EnrollForm({ courses, csrfToken }: { courses: Course[]; 
           ref={memoRef}
           contentEditable
           suppressContentEditableWarning
-          onInput={(e) => setMemoLength(e.currentTarget.textContent?.length ?? 0)}
+          onInput={(e) => setMemoLength(e.currentTarget.textContent ? e.currentTarget.innerHTML.length : 0)}
           style={{ border: '1px solid #999', minHeight: '3em' }}
         />
-        <span>{memoLength}자</span>
+        <span>{memoLength}자 / 500자 (태그 포함)</span>
       </label>
       <button type="submit">신청</button>
       <p>{message}</p>
