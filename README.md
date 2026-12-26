@@ -15,7 +15,7 @@
 | 구성 | 위치 | 상태 |
 |---|---|---|
 | 웹 (Next.js 14) | `apps/web` | Next.js 서버가 로그인 요청에 포함된 아이디와 비밀번호를 API에 보내고, 신청 조회도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. lint(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`, `dangerouslySetInnerHTML`을 사용한 곳을 오류로 보고합니다. 테스트 37건 |
-| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 173건 |
+| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 174건 |
 | DB (PostgreSQL 18) | `compose.yaml`, `apps/api/prisma` | Prisma 마이그레이션과 더미 seed |
 | CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `packet-capture`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현. 결함 4, 결함 5, 결함 7은 Next.js 서버도 띄움 |
 | 네트워크 정책 | `k8s/` | kind와 Cilium으로 웹 앱에 적용해 검증 |
@@ -99,7 +99,7 @@ cp .env.example .env
 npm ci --ignore-scripts
 npm run db:generate && npm run build
 npm run db:migrate && npm run db:seed
-npm test                           # 173건
+npm test                           # 174건
 npm start                          # http://127.0.0.1:4000/health/ready
 ```
 
