@@ -122,6 +122,17 @@ let failed = false;
 // GitHub Actions의 Summary에 쓸 표의 행이다. 횟수와 판정만 넣고, 값은 넣지 않는다.
 const summaryRows = [];
 let errorMessage = '';
+// 컨테이너와 pcap 파일을 저장한 임시 폴더를 삭제한다. 스크립트가 끝날 때와 SIGINT, SIGTERM을 받았을 때 호출한다.
+function cleanup() {
+  removeContainers();
+  rmSync(pcapDir, { recursive: true, force: true });
+}
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    cleanup();
+    process.exit(1);
+  });
+}
 removeContainers();
 try {
   docker(['network', 'create', NET]);
@@ -208,8 +219,7 @@ try {
   errorMessage = error.message;
   console.error(error.message);
 } finally {
-  removeContainers();
-  rmSync(pcapDir, { recursive: true, force: true });
+  cleanup();
   console.log(`\npcap 파일을 저장한 임시 폴더를 삭제했습니다: ${existsSync(pcapDir) ? '아니요' : '예'}`);
 }
 
