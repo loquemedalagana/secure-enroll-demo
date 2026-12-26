@@ -139,7 +139,7 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
   | 탭 두 개에서 `/enrollments`와 `/enrollments/new`를 동시에 엶 | 5번 모두 200과 401 | 0 |
   | 다른 사이트의 페이지가 20ms 간격으로 최상위 GET 이동을 두 번 일으킴 | 5번 가운데 2번은 200과 401, 3번은 200 한 번 | 200과 401인 2번은 0 |
 
-- **고른 것**: 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면, API는 아무 행도 폐기하지 않고 401로 응답합니다. 새 refresh token은 발급하지 않습니다.
+- **고른 것**: 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면, API는 어떤 refresh token도 폐기하지 않고 401로 응답합니다. 새 refresh token은 발급하지 않습니다.
   - 값: [`apps/api/src/auth/refresh-token.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/refresh-token.ts#L9) 9행 `ROTATION_GRACE_SECONDS = 30`. Okta의 "Grace period for token rotation"의 기본값과 같습니다. 기본값 30초와 범위 0\~60초는 같은 페이지의 "Enable refresh token rotation" 절차에 적혀 있습니다([Okta, Refresh tokens](https://developer.okta.com/docs/guides/refresh-tokens/main/)).
   - 교체한 시각의 기록: [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/1b71179/apps/api/src/auth/auth.service.ts#L84) 84행 `UPDATE refresh_tokens SET "revokedAt" = now(), "rotatedAt" = now() WHERE id = ${row.id} AND "revokedAt" IS NULL`.
   - 유예 시간의 비교: [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/1b71179/apps/api/src/auth/auth.service.ts#L136) 136행 `"rotatedAt" > now() - make_interval(secs => ${ROTATION_GRACE_SECONDS})`. 기록과 비교에 모두 DB의 `now()`를 씁니다. API 인스턴스가 여러 개이고 인스턴스의 시각이 서로 달라도 같은 시계로 비교합니다.

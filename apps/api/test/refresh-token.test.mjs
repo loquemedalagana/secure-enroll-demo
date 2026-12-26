@@ -144,7 +144,7 @@ test('인증: API는 발급한 적이 없는 refresh token과 만료된 refresh 
   const expired = await refresh({ refreshToken });
   assert.equal(expired.status, 401);
   assert.deepEqual(await expired.json(), { error: 'unauthorized' });
-  // API는 만료된 refresh token이 포함된 요청을 받아도 만료된 refresh token의 행을 폐기하지 않는다.
+  // API는 만료된 refresh token이 포함된 요청을 받아도 만료된 refresh token을 폐기하지 않는다.
   assert.equal((await rowOf(refreshToken)).revoked, false);
 });
 
@@ -181,7 +181,7 @@ test('재사용 탐지: API는 이미 폐기된 refresh token을 받으면 401�
 });
 
 test('재사용 탐지: API는 이미 폐기된 refresh token을 받아도, 같은 familyId의 refresh token이 모두 폐기됐거나 만료됐으면 401로만 응답하고 어떤 refresh token도 폐기하지 않음', async () => {
-  // familyId가 같은 행이 모두 폐기된 경우: 테스트는 교체로 폐기된 laptop1을 POST /auth/refresh로 다시 보낸다. API가 laptop1과 familyId가 같은 행을 모두 폐기한 뒤에 student6이 다시 로그인한다.
+  // familyId가 같은 refresh token이 모두 폐기된 경우: 테스트는 교체로 폐기된 laptop1을 POST /auth/refresh로 다시 보낸다. API가 laptop1과 familyId가 같은 refresh token을 모두 폐기한 뒤에 student6이 다시 로그인한다.
   const laptop1 = (await login('student6')).refreshToken;
   await refresh({ refreshToken: laptop1 });
   await passGrace(laptop1);
@@ -190,7 +190,7 @@ test('재사용 탐지: API는 이미 폐기된 refresh token을 받아도, 같�
   assert.equal((await refresh({ refreshToken: laptop1 })).status, 401);
   assert.equal((await rowOf(relogin)).revoked, false);
 
-  // familyId가 같은 행이 모두 만료된 경우: 교체 전 행과 교체한 새 행의 expiresAt을 지난 시각으로 바꾼다.
+  // familyId가 같은 refresh token이 모두 만료된 경우: 교체 전 행과 교체한 새 행의 expiresAt을 지난 시각으로 바꾼다.
   const old1 = (await login('student6')).refreshToken;
   const old2 = (await (await refresh({ refreshToken: old1 })).json()).refreshToken;
   await db.query(`update refresh_tokens set "expiresAt" = '2000-01-01' where "tokenHash" = any($1)`, [[sha256(old1), sha256(old2)]]);

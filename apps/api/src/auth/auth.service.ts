@@ -15,7 +15,7 @@ export type LoginResponse = LoginResult & { csrfToken: string };
 
 // users 행에 행 단위 락(FOR NO KEY UPDATE)을 건다. 교체 트랜잭션과 revokeFamilyIfActive의 트랜잭션은 이 락을 먼저 건다.
 // 그래서 같은 사용자의 두 트랜잭션은 차례로 실행되고, 뒤에 실행되는 트랜잭션은 앞의 트랜잭션이 커밋한 행을 조회한다.
-// 락을 걸지 않으면, PostgreSQL의 기본 격리 수준(READ COMMITTED)에서 모두 폐기하는 UPDATE는 진행 중인 교체 트랜잭션이 저장한 새 행을 폐기하지 못한다.
+// 락을 걸지 않으면, PostgreSQL의 기본 격리 수준(READ COMMITTED)에서 모두 폐기하는 UPDATE는 진행 중인 교체 트랜잭션이 발급한 새 refresh token을 폐기하지 못한다.
 // FOR NO KEY UPDATE는 로그인의 INSERT가 외래 키를 확인하며 거는 FOR KEY SHARE와 충돌하지 않으므로, 로그인 요청은 이 락을 기다리지 않는다.
 async function lockUser(tx: Prisma.TransactionClient, userId: string): Promise<void> {
   await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
@@ -60,7 +60,7 @@ export class AuthService {
     };
   }
 
-  // POST /auth/refresh: refresh token을 교체한다. 요청에 포함된 refresh token의 행을 폐기하고, 새 access token과 새 refresh token을 발급한다.
+  // POST /auth/refresh: refresh token을 교체한다. 요청에 포함된 refresh token을 폐기하고, 새 access token과 새 refresh token을 발급한다.
   // refresh token이 존재하지 않거나, 만료됐거나, 폐기된 경우를 구분하지 않고 모두 401로 응답한다.
   async refresh(refreshToken: string): Promise<LoginResult> {
     const nowMs = Date.now();
@@ -69,7 +69,7 @@ export class AuthService {
     const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(refreshToken) } });
     if (!row) throw new UnauthorizedException();
     if (row.revokedAt !== null) {
-      // 교체한 지 ROTATION_GRACE_SECONDS초가 지나지 않은 refresh token이면 아무 행도 폐기하지 않는다(유예 시간).
+      // 교체한 지 ROTATION_GRACE_SECONDS초가 지나지 않은 refresh token이면 어떤 refresh token도 폐기하지 않는다(유예 시간).
       // 탭 두 개가 같은 refresh token을 동시에 보낸 경우에 교체로 발급한 새 refresh token이 폐기되지 않게 하기 위해서다.
       if (!(await this.inRotationGrace(row.id))) await this.revokeFamilyIfActive(row, nowMs);
       throw new UnauthorizedException();
@@ -94,7 +94,7 @@ export class AuthService {
       });
       return true;
     });
-    // 같은 refresh token이 포함된 요청을 API가 먼저 처리하면서 행을 폐기했으면 updateMany의 count는 0이다.
+    // 같은 refresh token이 포함된 요청을 API가 먼저 처리하면서 그 refresh token을 폐기했으면 updateMany의 count는 0이다.
     // count가 0인 요청은 폐기된 refresh token이 포함된 요청과 같게 처리한다.
     if (!rotated) {
       if (!(await this.inRotationGrace(row.id))) await this.revokeFamilyIfActive(row, nowMs);
@@ -108,13 +108,13 @@ export class AuthService {
     };
   }
 
-  // POST /auth/logout: 요청에 포함된 refresh token과 familyId가 같은 행을 모두 폐기한다. 행이 없거나 이미 폐기된 행이어도 오류를 throw하지 않는다.
+  // POST /auth/logout: 요청에 포함된 refresh token과 familyId가 같은 refresh token을 모두 폐기한다. 행이 없거나 이미 폐기된 refresh token이어도 오류를 throw하지 않는다.
   async logout(refreshToken: string): Promise<void> {
     const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(refreshToken) } });
     if (!row) return;
-    // 요청에 포함된 refresh token이 이미 교체되어 폐기된 경우에도, familyId가 같은 행 가운데 폐기되지 않은 행을 모두 폐기한다.
+    // 요청에 포함된 refresh token이 이미 교체되어 폐기된 경우에도, familyId가 같은 refresh token 가운데 폐기되지 않은 것을 모두 폐기한다.
     // 그래서 공격자가 먼저 교체해 얻은 refresh token과, 로그아웃과 동시에 다른 탭에서 교체한 refresh token도 로그아웃 뒤에 쓸 수 없다.
-    // 교체 트랜잭션과 같이 lockUser를 먼저 실행해서, 진행 중인 교체 트랜잭션이 저장한 새 행도 폐기한다.
+    // 교체 트랜잭션과 같이 lockUser를 먼저 실행해서, 진행 중인 교체 트랜잭션이 발급한 새 refresh token도 폐기한다.
     await this.prisma.$transaction(async (tx) => {
       await lockUser(tx, row.userId);
       await tx.refreshToken.updateMany({ where: { familyId: row.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
@@ -137,10 +137,10 @@ export class AuthService {
     return rows.length === 1;
   }
 
-  // familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면, familyId가 같은 행을 모두 폐기한다. familyId가 다른 행은 폐기하지 않는다.
-  // familyId가 같은 행이 모두 폐기됐거나 만료됐으면 아무 행도 폐기하지 않는다.
+  // familyId가 같은 refresh token 가운데 폐기되지 않고 만료되지 않은 것이 있으면, familyId가 같은 refresh token을 모두 폐기한다. familyId가 다른 refresh token은 폐기하지 않는다.
+  // familyId가 같은 refresh token이 모두 폐기됐거나 만료됐으면 어떤 refresh token도 폐기하지 않는다.
   // 확인하는 count와 폐기하는 updateMany는 lockUser를 먼저 실행하는 트랜잭션 하나로 실행한다.
-  // refresh()는 이 트랜잭션이 커밋된 뒤에 401을 throw한다. 401을 throw하는 트랜잭션 안에서 폐기하면 Prisma가 폐기한 행도 롤백하기 때문이다.
+  // refresh()는 이 트랜잭션이 커밋된 뒤에 401을 throw한다. 401을 throw하는 트랜잭션 안에서 폐기하면 Prisma가 그 폐기도 롤백하기 때문이다.
   private async revokeFamilyIfActive(row: { userId: string; familyId: string }, nowMs: number): Promise<void> {
     const now = new Date(nowMs);
     await this.prisma.$transaction(async (tx) => {
