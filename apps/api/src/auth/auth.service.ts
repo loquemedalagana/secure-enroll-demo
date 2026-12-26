@@ -13,7 +13,7 @@ export type LoginResult = { token: string; expiresIn: number; refreshToken: stri
 // 로그인 응답에만 CSRF token이 있다. POST /auth/refresh의 응답에는 CSRF token을 포함하지 않는다.
 export type LoginResponse = LoginResult & { csrfToken: string };
 
-// users 행에 행 단위 락(FOR NO KEY UPDATE)을 건다. 교체 트랜잭션과 revokeUserTokensIfFamilyActive의 트랜잭션은 이 락을 먼저 건다.
+// users 행에 행 단위 락(FOR NO KEY UPDATE)을 건다. 교체 트랜잭션과 revokeFamilyIfActive의 트랜잭션은 이 락을 먼저 건다.
 // 그래서 같은 사용자의 두 트랜잭션은 차례로 실행되고, 뒤에 실행되는 트랜잭션은 앞의 트랜잭션이 커밋한 행을 조회한다.
 // 락을 걸지 않으면, PostgreSQL의 기본 격리 수준(READ COMMITTED)에서 모두 폐기하는 UPDATE는 진행 중인 교체 트랜잭션이 저장한 새 행을 폐기하지 못한다.
 // FOR NO KEY UPDATE는 로그인의 INSERT가 외래 키를 확인하며 거는 FOR KEY SHARE와 충돌하지 않으므로, 로그인 요청은 이 락을 기다리지 않는다.
@@ -70,8 +70,8 @@ export class AuthService {
     if (!row) throw new UnauthorizedException();
     if (row.revokedAt !== null) {
       // 교체한 지 ROTATION_GRACE_SECONDS초가 지나지 않은 refresh token이면 아무 행도 폐기하지 않는다(유예 시간).
-      // 탭 두 개가 같은 refresh token을 동시에 보낸 경우에 사용자의 refresh token이 모두 폐기되지 않게 하기 위해서다.
-      if (!(await this.inRotationGrace(row.id))) await this.revokeUserTokensIfFamilyActive(row, nowMs);
+      // 탭 두 개가 같은 refresh token을 동시에 보낸 경우에 교체로 발급한 새 refresh token이 폐기되지 않게 하기 위해서다.
+      if (!(await this.inRotationGrace(row.id))) await this.revokeFamilyIfActive(row, nowMs);
       throw new UnauthorizedException();
     }
     if (row.expiresAt.getTime() <= nowMs) throw new UnauthorizedException();
@@ -97,7 +97,7 @@ export class AuthService {
     // 같은 refresh token이 포함된 요청을 API가 먼저 처리하면서 행을 폐기했으면 updateMany의 count는 0이다.
     // count가 0인 요청은 폐기된 refresh token이 포함된 요청과 같게 처리한다.
     if (!rotated) {
-      if (!(await this.inRotationGrace(row.id))) await this.revokeUserTokensIfFamilyActive(row, nowMs);
+      if (!(await this.inRotationGrace(row.id))) await this.revokeFamilyIfActive(row, nowMs);
       throw new UnauthorizedException();
     }
     return {
@@ -137,11 +137,11 @@ export class AuthService {
     return rows.length === 1;
   }
 
-  // familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면, userId가 같은 행을 모두 폐기한다.
+  // familyId가 같은 행 가운데 폐기되지 않고 만료되지 않은 행이 있으면, familyId가 같은 행을 모두 폐기한다. familyId가 다른 행은 폐기하지 않는다.
   // familyId가 같은 행이 모두 폐기됐거나 만료됐으면 아무 행도 폐기하지 않는다.
   // 확인하는 count와 폐기하는 updateMany는 lockUser를 먼저 실행하는 트랜잭션 하나로 실행한다.
   // refresh()는 이 트랜잭션이 커밋된 뒤에 401을 throw한다. 401을 throw하는 트랜잭션 안에서 폐기하면 Prisma가 폐기한 행도 롤백하기 때문이다.
-  private async revokeUserTokensIfFamilyActive(row: { userId: string; familyId: string }, nowMs: number): Promise<void> {
+  private async revokeFamilyIfActive(row: { userId: string; familyId: string }, nowMs: number): Promise<void> {
     const now = new Date(nowMs);
     await this.prisma.$transaction(async (tx) => {
       await lockUser(tx, row.userId);
@@ -149,7 +149,7 @@ export class AuthService {
         where: { familyId: row.familyId, revokedAt: null, expiresAt: { gt: now } },
       });
       if (active === 0) return;
-      await tx.refreshToken.updateMany({ where: { userId: row.userId, revokedAt: null }, data: { revokedAt: now } });
+      await tx.refreshToken.updateMany({ where: { familyId: row.familyId, revokedAt: null }, data: { revokedAt: now } });
     });
   }
 
