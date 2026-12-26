@@ -7,7 +7,7 @@
 | 잡 | 하는 일 | 권한 |
 |---|---|---|
 | `web` (v1의 `test`) | `apps/api`(Nest.js)를 빌드하고 runner 안의 PostgreSQL(service container)에 마이그레이션과 seed를 적용한 뒤, `apps/web`(Next.js)에서 `npm ci` → `npm run lint` → `npm run build` → `npm test` 37건(`matrix` 11건, `login` 6건, `refresh` 8건, `cancel` 8건, `memo` 1건, `roster` 3건) 실행 | `contents: read` |
-| `api` | runner 안의 PostgreSQL(service container)에 `apps/api`의 마이그레이션과 seed를 적용하고 `npm test` 174건 실행 | `contents: read` |
+| `api` | runner 안의 PostgreSQL(service container)에 `apps/api`의 마이그레이션과 seed를 적용하고 `npm test` 175건 실행 | `contents: read` |
 | `packet-capture` | 도커 네트워크에 DB, API, Next.js 서버 컨테이너를 띄우고 [`.github/scripts/packet-capture.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/83f00b8/.github/scripts/packet-capture.mjs)로 구간 2(Next.js 서버와 API 사이)와 구간 3(API와 DB 사이)의 패킷을 캡처. 비밀번호, access token, refresh token이 포함된 횟수를 세고, 기대한 결과와 다르면 실패. 결과 표는 Summary에 남김 | `contents: read` |
 | `audit (web)`, `audit (api)` | `.github/scripts/audit-gate.mjs`로 앱별 `npm audit` 결과를 앱별 예외 목록과 대조 | `contents: read` |
 | `netpol` | runner 안에 kind 클러스터를 만들고 `k8s/up.sh` → `k8s/verify/run.mjs`로 네트워크 정책과 앱 인가를 함께 확인. 앱의 이미지는 커밋 `a01429e`의 `apps/web`으로 빌드. 결과 표는 Summary에 남김 | `contents: read` |
@@ -20,7 +20,7 @@ flowchart LR
     t1["npm ci"] --> t4["npm run lint"] --> t2["npm run build"] --> t3["npm test<br/>37건"]
   end
   subgraph api["api · API 테스트 (Nest.js)"]
-    p1["npm ci"] --> p2["npm run build"] --> p3["PostgreSQL에<br/>마이그레이션과<br/>seed 적용"] --> p4["npm test<br/>174건"]
+    p1["npm ci"] --> p2["npm run build"] --> p3["PostgreSQL에<br/>마이그레이션과<br/>seed 적용"] --> p4["npm test<br/>175건"]
   end
   subgraph audit["audit · 의존성"]
     a1["audit-gate.mjs<br/>앱별 예외 목록과<br/>대조"]
