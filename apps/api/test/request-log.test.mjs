@@ -88,3 +88,31 @@ test('요청 로그: 인가 Guard가 can()을 호출하지 않은 요청에는 u
     for (const key of ['uid', 'action', 'allowed']) assert.ok(!(key in added[0]), `${path}: ${key}`);
   }
 });
+
+test('요청 로그: API는 CSRF token 확인 요청을 행위 csrf:verify와 함께 기록하고, CSRF token의 값은 기록하지 않음 (학생, 204)', async () => {
+  const login = await fetch(`${server.base}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'student5', password: 'student5-pass' }),
+  });
+  const { token, csrfToken } = await login.json();
+  const res = await fetch(`${server.base}/auth/verify-csrf`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ csrfToken }),
+  });
+  assert.equal(res.status, 204);
+  const id = res.headers.get('x-request-id');
+  assert.ok(id, '응답에 X-Request-Id가 없습니다');
+  let added = [];
+  for (let i = 0; i < 100 && added.length === 0; i++) {
+    added = lines().filter((line) => line.id === id);
+    if (added.length === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.equal(added.length, 1);
+  assert.deepEqual(
+    { path: added[0].path, status: added[0].status, uid: added[0].uid, action: added[0].action, allowed: added[0].allowed },
+    { path: '/auth/verify-csrf', status: 204, uid: 'u5', action: 'csrf:verify', allowed: true },
+  );
+  assert.ok(!server.output().includes(csrfToken), 'CSRF token의 값이 서버 로그에 있습니다');
+});

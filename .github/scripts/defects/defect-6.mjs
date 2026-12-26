@@ -19,7 +19,7 @@ async function search(q) {
 }
 
 const count = (rows, ids) => rows.filter((r) => ids.includes(r.id)).length;
-const describe = ({ status, rows }, extra = '') => `상태 ${status} · ${rows.length}건${extra}`;
+const describe = ({ status, rows }, extra = '') => `상태 코드 ${status} · ${rows.length}건${extra}`;
 
 // 1. 기준: 암호학 강의는 없다. 0건이어야 한다.
 const none = await search('암호학');

@@ -37,16 +37,16 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 - **이유**: 외부 서비스를 쓰지 않는다는 저장소 규칙이 있고, 의존성 하나하나가 감사 대상입니다. API의 lock 파일은 263개 패키지이고 high 이상 권고 예외가 없습니다.
 - **감수하는 것**: `nest generate`, `nest start --watch` 같은 편의 명령이 없습니다.
 
-## 5. lint는 `apps/web`에만 넣었다 (oxlint, 보안 규칙 두 개)
+## 5. lint는 `apps/web`에만 넣었다 (oxlint, 보안 규칙 세 개)
 
 - **현재**: 두 앱 모두 lint가 없습니다. 타입 검사는 `tsc`의 `strict`가 합니다.
 - **넣을 것**: lint를 넣을 시점은 정하지 않았습니다. 넣을 때는 CI 잡으로 추가합니다. 대상 규칙은 `await` 누락(`no-floating-promises`), `eval` 계열 금지, React의 HTML 직접 삽입 금지(`no-danger`)입니다.
 - **미룬 이유**: 이 결정을 적은 커밋([`c373e10`](https://github.com/loquemedalagana/secure-enroll-demo/commit/c373e10), 2026-11-23)에서 [`apps/api/src`](https://github.com/loquemedalagana/secure-enroll-demo/tree/c373e10/apps/api/src)의 파일은 10개였고, 컨트롤러는 `health.controller.ts` 하나였습니다. lint가 검사할 코드가 적어서 미뤘습니다. 도구(ESLint, oxlint)는 위 규칙을 지원하는지 확인한 뒤 고릅니다.
 - **2026-11-29 추가 (`apps/web`에 oxlint를 추가)**:
-  - **고른 것**: `apps/web`에 oxlint 1.95.0을 추가했습니다(커밋 [`34781a3`](https://github.com/loquemedalagana/secure-enroll-demo/commit/34781a3)). 규칙은 `no-restricted-globals`(`localStorage`, `sessionStorage`)와 `no-restricted-properties`(`document.cookie`, `window.localStorage`, `window.sessionStorage`) 두 개입니다([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json)). oxlint가 기본으로 on으로 설정하는 correctness 범주는 off로 만들었습니다(`"categories": { "correctness": "off" }`). 설정 파일에 적은 규칙 두 개만 검사합니다. CI의 `web` job에 `npm run lint` 단계를 `npm run build` 앞에 추가했습니다.
+  - **고른 것**: `apps/web`에 oxlint 1.95.0을 추가했습니다(커밋 [`34781a3`](https://github.com/loquemedalagana/secure-enroll-demo/commit/34781a3)). 추가한 규칙은 `no-restricted-globals`(`localStorage`, `sessionStorage`)와 `no-restricted-properties`(`document.cookie`, `window.localStorage`, `window.sessionStorage`) 두 개입니다([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json)). oxlint가 기본으로 on으로 설정하는 correctness 범주는 off로 만들었습니다(`"categories": { "correctness": "off" }`). oxlint는 설정 파일에 적은 규칙에 해당하는 곳만 오류로 보고합니다. CI의 `web` job에 `npm run lint` 단계를 `npm run build` 앞에 추가했습니다.
   - **이유**: 결함 4의 조치 방안 3입니다([결함 4 보고서](diagnosis/defect-4.md) 4.1절). 브라우저에서 실행되는 코드가 토큰을 `document.cookie`에서 읽거나 `localStorage`나 `sessionStorage`에 저장하는 코드를 CI에서 거부합니다. 도구를 oxlint로 고른 이유는 의존성의 수입니다. `apps/web`의 lock 파일에 추가되는 패키지가 oxlint는 20개(oxlint 1개와 플랫폼별 실행 파일 19개, 설치 스크립트가 있는 패키지는 0개)이고, ESLint와 TypeScript 파서는 91개입니다. 4번의 "의존성 하나하나가 감사 대상"과 같은 방향입니다.
   - **채택하지 않은 대안**: ESLint와 `@typescript-eslint/parser`. 규칙 이름은 ESLint의 이름 그대로이므로 oxlint에서도 같은 이름으로 적습니다.
-  - **감수하는 것**: `no-floating-promises`는 타입 정보가 필요한 규칙이라 넣지 않았습니다. API의 lint는 그대로 없습니다. React의 HTML 직접 삽입 금지(`react/no-danger`)와 `eval` 계열 금지는 `v2/09-web-enroll`에서 추가합니다.
+  - **감수하는 것**: `no-floating-promises`는 타입 정보가 필요한 규칙이라 넣지 않았습니다. API의 lint는 그대로 없습니다. React의 HTML 직접 삽입 금지(`react/no-danger`)는 `v2/09-web-enroll` 브랜치에서 추가했습니다(커밋 [`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13), [결함 7 보고서](diagnosis/defect-7.md) 4.1절의 방안 3). `eval` 계열 금지(`no-eval`, `no-implied-eval`, `no-new-func`)는 추가하지 않았습니다. `apps/web`의 코드에 `eval`, `new Function`을 쓴 곳이 없고, 결함 여덟 개 가운데 `eval`로 생기는 결함이 없기 때문입니다.
 
 ## 6. 의존성 설치 스크립트를 실행하지 않는다 (API)
 
@@ -54,10 +54,10 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 - **이유**: 설치 스크립트는 패키지를 받는 순간 임의의 코드를 실행합니다. 설치 스크립트가 있는 패키지는 `prisma`와 `@prisma/engines` 둘이고, 실행하지 않아도 `prisma generate`, `prisma migrate deploy`가 동작하는 것을 확인했습니다.
 - **감수하는 것**: 설치 스크립트가 필요한 패키지를 추가하게 되면 이 결정을 다시 봐야 합니다.
 
-## 7. Prisma CLI의 하위 의존성 `effect`를 수정 버전으로 고정한다
+## 7. Prisma CLI의 하위 의존성 `effect`를 patched 버전으로 고정한다
 
 - **상황**: `prisma@7.10.1` → `@prisma/config@7.10.1`이 `effect@3.20.0`을 정확한 버전으로 요구하고, 이 버전에 high 권고(GHSA-7589-6fvf-x4pw, 정규식 서비스 거부)가 있습니다. 감사 게이트가 이를 잡았습니다.
-- **고른 것**: `package.json`의 `overrides`로 같은 메이저의 수정 버전 `effect@3.22.5`를 씁니다. 그 뒤 `prisma generate`, `prisma migrate deploy`, 테스트가 통과하는 것을 확인했습니다.
+- **고른 것**: `package.json`의 `overrides`로 같은 메이저의 patched 버전(취약점을 고친 버전) `effect@3.22.5`를 씁니다. 그 뒤 `prisma generate`, `prisma migrate deploy`, 테스트가 통과하는 것을 확인했습니다.
 - **채택하지 않은 대안**: 예외 목록에 사유와 만료일을 적고 통과시키기. `prisma`는 개발용 CLI이고 이 저장소의 설정 파일만 읽으므로 예외로 둘 근거는 있었지만, 고칠 수 있는 것은 고치는 쪽을 택했습니다.
 - **감수하는 것**: Prisma가 시험하지 않은 버전 조합입니다. Prisma가 의존성을 올리면 `overrides`를 지웁니다.
 
@@ -118,3 +118,60 @@ v2에서 고른 것, 채택하지 않은 대안, 그 선택으로 감수하는 �
 - **이유**: 처리 순서(락, 조회, 삽입)가 코드에 그대로 보입니다. 신청 수를 한 곳에만 저장합니다. 락이 DB에 있어서 API 인스턴스가 여러 개여도 적용됩니다.
 - **확인**: 정원이 1명인 강의에 학생 4명이 동시에 신청하는 테스트를 10회 반복합니다(`apps/api/test/enrollments-write.test.mjs`). 매번 API는 요청 1건에 201로, 나머지 요청 3건에 409로 응답합니다. `FOR UPDATE`를 제거하면 이 테스트가 실패하는 것을 확인했습니다.
 - **감수하는 것**: 같은 강의에 온 요청은 한 번에 하나씩 처리합니다. 다른 강의에 온 요청은 기다리지 않습니다. 부하 테스트는 하지 않았습니다.
+
+## 12. Prisma CLI의 의존성 `mysql2`를 patched 버전으로 바꾼다
+
+- **상황**: `prisma@7.10.1`은 `mysql2`를 `3.24.4`로 고정합니다. `npm audit`은 `mysql2@3.24.4`에 high 권고 GHSA-f763-mv98-7rv9(SQL injection)를 보고합니다. 권고의 patched 버전은 `3.25.0`입니다. 예외 목록 `.github/audit-exceptions.api.json`에 GHSA-f763-mv98-7rv9가 없으므로 CI의 `audit (api)` job이 실패했습니다.
+- **고른 것**: `apps/api/package.json`의 `overrides`에 `"mysql2": "3.25.0"`을 추가했습니다(커밋 `214084c`). `prisma`는 `7.10.1`로 두었습니다. `overrides`를 추가한 뒤에 `npm ci --ignore-scripts`, `npm run db:generate`, `npm run build`, `npm run db:migrate`, `npm run db:seed`, `npm test`를 실행했고 API 테스트 173건이 통과했습니다. `node .github/scripts/audit-gate.mjs .github/audit-exceptions.api.json apps/api`는 "권고 0건"을 출력했습니다.
+- **채택하지 않은 대안**:
+  - 예외 목록에 사유와 만료일을 적기: `apps/api/prisma/schema.prisma`의 `provider`는 `postgresql`이고, `apps/api/src`에는 `mysql2`를 import하는 코드가 없습니다. 예외 목록에 적을 사유는 있습니다. patched 버전이 있으므로 예외 목록에 적지 않고 `overrides`로 버전을 바꿨습니다.
+  - `prisma`를 `8.0.1`로 올리기: `prisma@8.0.1`은 `mysql2`를 `3.26.1`로 고정합니다. 2026-12-25에 npm 레지스트리에 있는 `@prisma/client`와 `@prisma/adapter-pg`의 최신 버전은 `7.10.1`입니다. `prisma`만 `8.0.1`로 올리면 `prisma`, `@prisma/client`, `@prisma/adapter-pg`의 버전이 서로 달라집니다.
+- **감수하는 것**: 이 저장소는 `prisma@7.10.1`이 고정한 `3.24.4`가 아닌 `mysql2@3.25.0`을 씁니다. Prisma가 `mysql2`를 `3.25.0` 이상으로 고정한 버전을 내면 `prisma`를 올리고 `overrides`에서 `mysql2`를 지웁니다.
+
+## 13. refresh token 교체에 유예 시간(30초)을 두고, 유예 시간 안에 온 이전 refresh token에는 401로만 응답한다
+
+- **문제**: API는 폐기된 refresh token을 받으면 재사용으로 판단하고, `userId`가 같은 행을 모두 폐기합니다([`apps/api/src/auth/auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L142-L152) 142\~152행의 `revokeUserTokensIfFamilyActive`). 브라우저의 탭 두 개가 같은 `refresh` 쿠키로 동시에 요청하면, API는 한 요청에서 refresh token을 교체(refresh token rotation)하고, 다른 요청에서는 방금 폐기한 refresh token을 받습니다. 유예 시간이 없으면 API는 둘째 요청을 재사용으로 판단하고 그 사용자의 refresh token을 모두 폐기합니다.
+- **측정 (유예 시간을 두기 전의 코드)**: 실제 브라우저(chrome-headless-shell)에서 `student3`으로 로그인하고 `session` 쿠키를 삭제한 뒤, 경우마다 5번씩 실행했습니다. API의 요청 로그에서 `POST /auth/refresh`의 상태 코드를 세고, DB에서 `student3`의 폐기되지 않은 행의 수를 셌습니다.
+
+  | 경우 | `POST /auth/refresh`의 상태 코드 | 폐기되지 않은 행 |
+  |---|---|---|
+  | 탭 하나에서 신청하는 화면을 열고 신청한 뒤 내 신청 내역 화면을 엶 | 5번 모두 200 한 번 | 1 |
+  | 탭 두 개에서 `/enrollments`와 `/enrollments/new`를 동시에 엶 | 5번 모두 200과 401 | 0 |
+  | 다른 사이트의 페이지가 20ms 간격으로 최상위 GET 이동을 두 번 일으킴 | 5번 가운데 2번은 200과 401, 3번은 200 한 번 | 200과 401인 2번은 0 |
+
+- **고른 것**: 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면, API는 아무 행도 폐기하지 않고 401로 응답합니다. 새 refresh token은 발급하지 않습니다.
+  - 값: [`apps/api/src/auth/refresh-token.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/refresh-token.ts#L9) 9행 `ROTATION_GRACE_SECONDS = 30`. Okta의 "Grace period for token rotation"의 기본값과 같습니다. 기본값 30초와 범위 0\~60초는 같은 페이지의 "Enable refresh token rotation" 절차에 적혀 있습니다([Okta, Refresh tokens](https://developer.okta.com/docs/guides/refresh-tokens/main/)).
+  - 교체한 시각의 기록: [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L82) 82행 `UPDATE refresh_tokens SET "revokedAt" = now(), "rotatedAt" = now() WHERE id = ${row.id} AND "revokedAt" IS NULL`.
+  - 유예 시간의 비교: [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L134) 134행 `"rotatedAt" > now() - make_interval(secs => ${ROTATION_GRACE_SECONDS})`. 기록과 비교에 모두 DB의 `now()`를 씁니다. API 인스턴스가 여러 개이고 인스턴스의 시각이 서로 달라도 같은 시계로 비교합니다.
+  - 적용한 곳: `auth.service.ts` [72행](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L72)과 [98행](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/src/auth/auth.service.ts#L98) `if (!(await this.inRotationGrace(row.id))) await this.revokeUserTokensIfFamilyActive(row, nowMs);`.
+  - Next.js 서버: [`apps/web/middleware.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/web/middleware.ts#L21) 21행 `if (refreshed.status !== 401) res.cookies.set(REFRESH_COOKIE, '', { path: '/', maxAge: 0 });`. 미들웨어는 API가 401로 응답하면 `refresh` 쿠키를 삭제하지 않습니다.
+- **측정 (유예 시간을 둔 뒤의 코드, 30초)**: 같은 방법으로 5번씩 실행했습니다.
+
+  | 경우 | 결과 |
+  |---|---|
+  | 탭 두 개에서 `/enrollments`와 `/enrollments/new`를 동시에 엶 | 5번 모두 폐기되지 않은 행 1. 한 탭은 `/login`으로 이동함 |
+  | 다른 사이트의 페이지가 20ms 간격으로 최상위 GET 이동을 두 번 일으킴 | 5번 모두 `POST /auth/refresh` 200 한 번 |
+
+- **채택하지 않은 대안**: 세 방식을 환경 변수로 고르는 측정용 코드를 저장소 밖에 만들어 견주었습니다. 측정용 코드의 유예 시간은 10초이고, 교체로 폐기한 행은 `revokedReason` 열로 표시했습니다. 이 코드는 커밋하지 않았습니다.
+  - 유예 시간을 두지 않기: 처음에 고른 방식입니다. 위의 측정에서 탭 두 개가 동시에 요청하면 사용자의 refresh token이 모두 폐기되어서 바꿨습니다.
+  - 유예 시간 안에 온 이전 refresh token에 새 refresh token을 하나 더 발급하고 200으로 응답하기: 측정용 코드에서 API가 사용자의 refresh token을 교체한 직후(1초 안)에 공격자가 그 사용자의 이전 refresh token을 보내자, API는 200으로 응답했습니다. 공격자가 받은 access token으로 보낸 `GET /auth/me`에도 API는 200으로 응답했습니다. 같은 요청에 고른 방식은 401로 응답했습니다(방식마다 한 번).
+  - 견준 결과(측정용 코드, 실제 브라우저에서 같은 `refresh` 쿠키로 `GET /api/enrollments/e1`을 두 번 동시에 보냄, 방식마다 12번):
+
+    | 방식 | 동시에 보낸 두 요청 | 그다음 요청 |
+    |---|---|---|
+    | 유예 시간을 두지 않음 | 200과 401 | 401 |
+    | 새 refresh token을 하나 더 발급 | 200과 200 | 200 |
+    | 고른 방식 | 200과 401 | 200 |
+
+  - 미들웨어가 API의 401에도 `refresh` 쿠키를 삭제하기: 측정용 코드에서 미들웨어가 실패한 응답을 500ms 늦게 보내게 하고 고른 방식으로 4번씩 실행했습니다. 쿠키를 삭제하면 4번 모두 브라우저에 `refresh` 쿠키가 없었고 그다음 요청은 401이었습니다. 삭제하지 않으면 4번 모두 그다음 요청은 200이었습니다.
+  - API 인스턴스 두 개가 같은 DB를 쓰는 경우도 측정용 코드로 방식마다 한 번 실행했습니다. 결과는 API 인스턴스가 하나일 때와 같았습니다.
+- **확인**: [`apps/api/test/refresh-token.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/api/test/refresh-token.test.mjs#L190) 190행과 200행의 테스트, [`apps/web/tests/refresh.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/c2f3b8b/apps/web/tests/refresh.test.mjs#L63) 63행의 테스트.
+- **감수하는 것**:
+  - 공격자가 훔친 refresh token을 교체한 지 30초 안에 보내면 API는 401로 응답하고, 재사용으로 판단하지 않습니다. 30초가 지난 뒤에 보내면 재사용으로 판단합니다.
+  - 탭 두 개가 동시에 요청하면 401을 받은 탭은 `/login`으로 이동합니다.
+  - API가 교체한 뒤에 응답이 브라우저에 도착하지 않으면, 사용자는 다시 로그인해야 합니다.
+- **확인하지 않은 것**:
+  - 유예 시간을 둔 뒤의 측정에서 브라우저에 남은 `refresh` 쿠키가 교체한 refresh token인지는 확인하지 않았습니다.
+  - 동시에 보낸 두 요청의 응답이 브라우저에 도착한 순서는 기록하지 않았습니다.
+  - 측정용 코드로 한 측정은 30초로 다시 하지 않았습니다. 새 refresh token을 하나 더 발급하는 방식은 저장소의 코드로 측정하지 않았습니다.
+  - 측정에 쓴 스크립트와 결과 파일은 저장소에 없습니다.

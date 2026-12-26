@@ -19,7 +19,7 @@ v1은 `vulnerable`과 `fixed` 두 브랜치의 차이로 결함을 보여 줬습
 | 순서 | 하는 일 | 테스트 결과 | 태그 |
 |---|---|---|---|
 | 1 | 구현: 기능을 결함이 있는 채로 만든다 | 기존 테스트는 통과. 앞선 결함에서 넣은 테스트가 이 결함을 잡으면 그 테스트는 실패 | `v2-defect-N` |
-| 2 | 확인: 결함 태그의 코드로 API를 로컬에서 띄우고 재현 요청을 보내 결과를 진단 보고서에 적는다 | | |
+| 2 | 확인: 결함 태그의 코드로 API를 로컬에서 띄운다. 결함 4, 결함 5, 결함 7은 결함이 `apps/web`의 코드에 있으므로 Next.js 서버도 함께 띄운다. 재현 요청을 보내고 결과를 진단 보고서에 적는다 | | |
 | 3 | 테스트: 결함을 잡는 테스트를 넣고 푸시한다. 기존 테스트가 이미 잡았으면 이 결함을 직접 겨냥한 테스트를 추가한다 | 새 테스트가 실패 (로컬과 CI) | |
 | 4 | 수정: 고치고 푸시한다 | 모두 통과 (로컬과 CI) | `v2-fix-N` |
 
@@ -54,7 +54,7 @@ flowchart LR
 | 진단 보고서(분류와 위험도, 재현 절차, 조치, 조치 뒤 재확인) | `docs/diagnosis/defect-N.md` |
 | 재현 스크립트(결함 상태에서는 "취약", 수정 상태에서는 "양호"를 출력) | `.github/scripts/defects/defect-N.mjs` |
 | 결함이 있으면 실패하는 테스트 | 해당 앱의 `test/` 또는 `tests/` |
-| CI 재현 job(결함 태그와 수정 태그의 API를 각각 띄워 재현 스크립트를 실행. 결함 4에서는 태그의 Next.js 서버도 띄움) | `.github/workflows/defects.yml`의 `defect N` job |
+| CI 재현 job(결함 태그와 수정 태그의 API를 각각 띄워 재현 스크립트를 실행. 결함 4, 결함 5, 결함 7에서는 태그의 Next.js 서버도 띄움) | `.github/workflows/defects.yml`의 `defect N` job |
 
 보는 법:
 
@@ -65,7 +65,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 ### CI에서 다시 재현하기
 
-`defects.yml`은 결함마다 job 하나를 실행합니다. 각 job에서 결함 태그와 수정 태그의 API를 차례로 띄우고 같은 재현 스크립트를 실행합니다. 결함 4의 job은 태그의 Next.js 서버도 띄웁니다. 결함 4의 테스트는 `apps/web`에 있으므로, 결함 4의 job은 `apps/api`가 아니라 `apps/web`의 테스트를 실행합니다. 결함 태그에서 "취약", 수정 태그에서 "양호"가 나와야 job이 통과합니다. 이어서 수정 태그의 테스트를 결함 태그의 코드와 수정 태그의 코드에 각각 실행합니다. 결함 태그의 코드에서는 실패하는 테스트가 있어야 합니다. 결함이 있으면 실패하는 테스트가 수정 태그의 테스트에 없으면, 결함 태그의 코드에서도 테스트가 모두 통과하기 때문입니다. 수정 태그의 코드에서는 테스트가 모두 통과해야 합니다. 결과는 실행의 Summary에 요청별 상태 코드와 건수, 실패한 테스트의 이름으로 남습니다.
+`defects.yml`은 결함마다 job 하나를 실행합니다. 각 job에서 결함 태그와 수정 태그의 API를 차례로 띄우고 같은 재현 스크립트를 실행합니다. 결함 4, 결함 5, 결함 7의 job은 태그의 Next.js 서버도 띄우고, `apps/api`가 아니라 `apps/web`의 테스트를 실행합니다. 결함 4, 결함 5, 결함 7의 테스트는 `apps/web`에 있기 때문입니다. 결함 태그에서 "취약", 수정 태그에서 "양호"가 나와야 job이 통과합니다. 이어서 수정 태그의 테스트를 결함 태그의 코드와 수정 태그의 코드에 각각 실행합니다. 결함 태그의 코드에서는 실패하는 테스트가 있어야 합니다. 결함이 있으면 실패하는 테스트가 수정 태그의 테스트에 없으면, 결함 태그의 코드에서도 테스트가 모두 통과하기 때문입니다. 수정 태그의 코드에서는 테스트가 모두 통과해야 합니다. 결과는 실행의 Summary에 요청별 상태 코드와 건수, 실패한 테스트의 이름으로 남습니다.
 
 - API는 결함 태그와 수정 태그의 코드로 띄웁니다. 재현 스크립트는 태그가 아니라 워크플로가 실행되는 커밋에 있는 파일을 실행합니다. 재현 스크립트는 결함 태그를 만든 뒤의 커밋에서 추가하므로, 태그에는 들어 있지 않기 때문입니다.
 - 이 워크플로는 `main`에 푸시될 때와 `main`으로 가는 PR에서 실행됩니다. Actions 탭에서 직접 실행할 수도 있습니다.
@@ -117,8 +117,8 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **분류**: A01 Broken Access Control / CWE-352 (CSRF)
 - **어떻게 생기는가**: 웹에 신청 취소를 `GET /api/enrollments/:id/cancel`로 만듭니다. 쿠키가 `SameSite=Lax`여도 브라우저는 다른 사이트에서 시작된 최상위 GET 이동에는 쿠키를 붙입니다.
 - **왜 위험한가**: 로그인한 사용자가 다른 사이트의 링크를 누르거나 그 사이트가 페이지를 이동시키면, 사용자가 의도하지 않은 취소가 그 사용자의 권한으로 실행됩니다.
-- **수정 방향**: 웹은 상태를 변경하는 요청을 POST와 DELETE로만 받습니다. 로그인 경로에 있는 CSRF 방어(`Content-Type` 헤더와 `Origin` 헤더 확인)를 공통 함수로 옮겨 신청을 취소하는 경로(`DELETE /api/enrollments/:id`)에도 적용합니다.
-- **검증 테스트**: `GET /api/enrollments/e1/cancel` → 404 또는 405(구현할 때 정합니다), 본인의 `DELETE /api/enrollments/e1` → 204, 다른 출처에서 온 DELETE → 403.
+- **수정 방향**: 웹은 상태를 변경하는 요청을 POST와 DELETE로만 받습니다. `GET /api/enrollments/:id/cancel`을 없애고 신청 취소를 `DELETE /api/enrollments/:id`로 받습니다. 로그인 경로에 있는 `Origin` 헤더 확인을 공통 함수 `rejectByOrigin`으로 옮겨 신청 취소에도 적용합니다(커밋 [`b0e180e`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b0e180e), 태그 `v2-fix-5`). 수정 태그 뒤의 커밋 [`b7c8e15`](https://github.com/loquemedalagana/secure-enroll-demo/commit/b7c8e15)에서 CSRF token 확인(`rejectByCsrfToken`)을 추가합니다. 비교한 방안은 [결함 5 보고서](diagnosis/defect-5.md) 4.1절에 있습니다.
+- **검증 테스트**: [`apps/web/tests/cancel.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs)가 `student5`로 강의 `c4`를 신청한 뒤 세 가지를 확인합니다. `GET /api/enrollments/:id/cancel` → 404 또는 405([54행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs#L54). 수정 상태의 Next.js 서버는 404로 응답합니다), 본인의 `DELETE /api/enrollments/:id` → 204([65행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs#L65)), `Origin` 헤더가 `https://evil.example`인 DELETE → 403([76행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-5/apps/web/tests/cancel.test.mjs#L76)).
 - **브랜치**: `v2/09-web-enroll`
 - **API와의 관계**: API는 쿠키가 아니라 `Authorization` 헤더의 토큰으로 인증합니다. 브라우저가 이 헤더를 자동으로 붙이지 않으므로 이 결함은 쿠키를 쓰는 웹 계층에서 다룹니다.
 
@@ -136,8 +136,11 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **분류**: A05 Injection / CWE-79 (크로스 사이트 스크립팅)
 - **어떻게 생기는가**: 신청할 때 적는 메모를 웹의 수강생 명단 화면이 HTML로 그대로 출력합니다.
 - **왜 위험한가**: 학생이 메모에 넣은 스크립트가 명단을 여는 강사나 관리자의 브라우저에서 실행됩니다.
-- **수정 방향**: 메모를 텍스트로 출력합니다.
-- **검증 테스트**: 태그가 포함된 메모로 신청한 뒤, 명단 화면의 응답에 그 태그가 이스케이프된 문자열로 들어 있는지 확인합니다.
+- **수정 방향**: 수강생 명단 화면이 메모를 허용 목록(allow-list, 화이트리스트)으로 sanitize한 뒤에 `dangerouslySetInnerHTML` 속성으로 출력합니다(커밋 [`a1c67ba`](https://github.com/loquemedalagana/secure-enroll-demo/commit/a1c67ba), 태그 `v2-fix-7`). 허용 목록은 `allowedTags: ['b', 'i', 'u', 'div', 'br']`, `allowedAttributes: {}`입니다([`apps/web/app/courses/[id]/enrollments/page.tsx` 11행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L11)). `sanitize-html` 2.18.2를 의존성으로 추가합니다. `dangerouslySetInnerHTML` 속성을 쓴 코드는 oxlint의 `react/no-danger` 규칙이 CI에서 오류로 보고합니다(커밋 [`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13), [`apps/web/.oxlintrc.json` 40행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/apps/web/.oxlintrc.json#L40)). oxlint는 38행에 `oxlint-disable-next-line react/no-danger` 주석이 있는 수강생 명단 화면의 39행을 오류로 보고하지 않습니다([38\~39행](https://github.com/loquemedalagana/secure-enroll-demo/blob/388cb13/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L38-L39)). 메모를 `<td>{e.memo}</td>`로 출력하는 출력 인코딩(output encoding, React 문서의 escape)은 채택하지 않았습니다. `<b>`도 `&lt;b&gt;`로 인코딩되어서, 메모 입력 칸에서 굵게 쓴 글자가 수강생 명단 화면에 굵게 보이지 않기 때문입니다([결함 7 보고서](diagnosis/defect-7.md) 4.1절).
+- **검증 테스트**: [`apps/web/tests/roster.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs)는 `student3`의 access token으로 API에 강의 `c4`를 신청하는 `POST /enrollments` 요청을 보냅니다. request body의 `memo` 필드는 [16행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L16)의 `MEMO`입니다. `MEMO`에는 `<b>질문</b>`, `onerror` 속성이 있는 `<img>` 태그, `<script>alert(1)</script>`, `href`가 `javascript:alert(1)`인 `<a>` 태그가 포함되어 있습니다. 테스트는 담당 강사 `instructor2`로 Next.js 서버에 로그인하고 Next.js 서버의 수강생 명단 화면(`GET /courses/c4/enrollments`)을 요청한 뒤에, 응답으로 받은 HTML에서 세 가지를 확인합니다.
+  - [61행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L61): `onerror` 속성이 있는 `<img>` 태그가 없는지 확인합니다.
+  - [65행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L65): `<b>질문</b>`이 있는지 확인합니다.
+  - [69행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L69): `alert(1)`과 `javascript:`가 없는지 확인합니다.
 - **브랜치**: `v2/09-web-enroll`
 
 ### 결함 8. request body의 사용자 id를 신뢰 (IDOR)
@@ -157,17 +160,22 @@ git checkout v2-defect-N                  # 결함 상태 재현
 | 2 | 인증 누락 (경로의 앞부분만 비교) | `v2/05-authorization` | `v2-defect-2` | `v2-fix-2` | 수정함. [보고서](diagnosis/defect-2.md) |
 | 3 | 서버 로그에 비밀번호와 토큰이 남음 | `v2/06-logging` | `v2-defect-3` | `v2-fix-3` | 수정함. [보고서](diagnosis/defect-3.md) |
 | 4 | 페이지의 스크립트가 토큰을 읽을 수 있음 (쿠키를 `httpOnly` 없이 설정) | `v2/08-web-to-api` | `v2-defect-4` | `v2-fix-4` | 수정함. [보고서](diagnosis/defect-4.md) |
-| 5 | 상태 변경을 GET으로 받음 | `v2/09-web-enroll` | 미정 | 미정 | 계획 |
+| 5 | 상태 변경을 GET으로 받음 | `v2/09-web-enroll` | `v2-defect-5` | `v2-fix-5` | 수정함. [보고서](diagnosis/defect-5.md) |
 | 6 | SQL 인젝션 | `v2/07-enroll-create` | `v2-defect-6` | `v2-fix-6` | 수정함. [보고서](diagnosis/defect-6.md) |
-| 7 | 저장형 XSS | `v2/09-web-enroll` | 미정 | 미정 | 계획 |
+| 7 | 저장형 XSS | `v2/09-web-enroll` | `v2-defect-7` | `v2-fix-7` | 수정함. [보고서](diagnosis/defect-7.md) |
 | 8 | IDOR (request body의 사용자 id 신뢰) | `v2/07b-enroll-create` | `v2-defect-8` | `v2-fix-8` | 수정함. [보고서](diagnosis/defect-8.md) |
 
 번호는 결함을 정한 순서이고 다루는 순서와 다를 수 있습니다.
 
 ## 5. 한계
 
-- 결함 여덟 개는 대표적인 유형이고 전체 목록이 아닙니다. v2는 세션 고정, 토큰 폐기, 로그인 시도 횟수 제한을 다루지 않습니다.
+- 결함 여덟 개는 대표적인 유형이고 전체 목록이 아닙니다. v2는 세션 고정과 로그인 시도 횟수 제한을 다루지 않습니다. API는 refresh token을 폐기하지만 access token은 폐기하지 않습니다. access token은 만료(15분)될 때까지 유효합니다.
 - 결함 4만으로는 토큰이 노출되지 않습니다. 공격자가 먼저 이 서비스의 페이지에 스크립트를 삽입해야 합니다(XSS). 공격자가 삽입한 스크립트는 `document.cookie`를 통해 토큰을 읽을 수 있습니다. 스크립트 삽입은 결함 7에서 따로 다룹니다.
 - CI는 브라우저를 실행하지 않습니다. 그래서 CI는 웹 로그인 응답의 `Set-Cookie` 헤더에 `HttpOnly` 속성이 있는지만 확인합니다. `document.cookie`를 통해 토큰을 읽을 수 있는지는, 로컬에서 브라우저의 개발자 도구 Console에 `document.cookie`를 입력해 확인했습니다.
-- `v2/08-web-to-api` 브랜치의 코드에는 결함 7이 없습니다. 그래서 공격자가 삽입한 스크립트가 `document.cookie`를 통해 토큰을 읽는 것은 재현하지 않았습니다. `v2/09-web-enroll` 브랜치에서 결함 7 상태로 재현합니다.
-- 진단 보고서의 재현은 결함 태그의 코드로 API를 로컬에서 띄워서 했습니다. 결함 4는 Next.js 서버도 띄웠습니다. CI도 같은 태그의 코드로 API를 러너 안에서 띄워 재현하고, 결함 4에서는 Next.js 서버도 띄웁니다. 이 저장소는 배포한 환경이 없어서, 로컬과 CI 러너 밖에서는 재현하지 않았습니다.
+- 공격자가 삽입한 스크립트가 `document.cookie`를 통해 access token을 읽는 것은 재현하지 않았습니다. 태그 `v2-defect-4`의 코드에는 결함 7이 없고, 태그 `v2-defect-7`의 코드에는 결함 4를 고친 커밋([`829407f`](https://github.com/loquemedalagana/secure-enroll-demo/commit/829407f))이 포함되어 있습니다. 태그 `v2-defect-7`의 코드로 띄운 Next.js 서버의 수강생 명단 화면에서 브라우저의 개발자 도구 Console에 `document.cookie`를 입력하면 빈 문자열이 나옵니다([결함 7 보고서](diagnosis/defect-7.md) 2절).
+- 진단 보고서의 재현은 결함 태그의 코드로 API를 로컬에서 띄워서 했습니다. 결함 4, 결함 5, 결함 7에서는 Next.js 서버도 띄웠습니다. CI도 같은 태그의 코드로 API를 러너 안에서 띄워 재현하고, 결함 4, 결함 5, 결함 7에서는 Next.js 서버도 띄웁니다. 이 저장소는 배포한 환경이 없어서, 로컬과 CI 러너 밖에서는 재현하지 않았습니다.
+- v2는 HTTPS를 쓰지 않습니다. 브라우저와 Next.js 서버 사이, Next.js 서버와 API 사이(구간 2), API와 DB 사이(구간 3)의 패킷은 암호화되지 않습니다.
+- Next.js 서버는 쿠키의 `Secure` 속성을 `secure: process.env.COOKIE_SECURE === 'true'`로 정합니다([`apps/web/lib/session.ts` 31행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2769f84/apps/web/lib/session.ts#L31)과 [39행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2769f84/apps/web/lib/session.ts#L39)). [`apps/web/.env.example` 7행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2769f84/apps/web/.env.example#L7)의 값은 `COOKIE_SECURE=false`이고, 패킷 캡처 스크립트와 재현 스크립트도 `false`로 Next.js 서버를 띄웁니다. 그래서 로컬과 CI에서는 `session`, `refresh`, `csrf` 쿠키에 `Secure` 속성이 없습니다.
+- 구간 2의 패킷에는 로그인에 쓴 비밀번호, access token, refresh token이 평문으로 포함됩니다. CI의 `packet-capture` job이 [`.github/scripts/packet-capture.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2769f84/.github/scripts/packet-capture.mjs)로 패킷을 캡처해 값이 포함된 횟수를 셉니다. 구간 2의 기대한 결과는 세 값이 각각 1회 이상입니다([190행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2769f84/.github/scripts/packet-capture.mjs#L190)).
+- 구간 3의 기대한 결과는 refresh token 0회, refresh token의 SHA-256 해시(hex) 1회 이상, 로그인에 쓴 비밀번호 0회, access token 0회입니다([191행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2769f84/.github/scripts/packet-capture.mjs#L191)). 전화번호는 두 구간 모두 횟수만 출력하고 판정하는 조건에 넣지 않았습니다.
+- 브라우저와 Next.js 서버 사이의 패킷은 캡처하지 않았습니다.

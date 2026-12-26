@@ -10,3 +10,4 @@ next-env.d.ts
 dist/
 apps/api/src/generated/
 .claude
+*.pcap

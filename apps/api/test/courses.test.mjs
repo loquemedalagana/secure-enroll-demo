@@ -143,6 +143,15 @@ test('수강생 명단: API는 관리자의 요청에 어느 강의든 그 강�
   assert.deepEqual(await ids(await get('/courses/c2/enrollments', auth.admin1)), ['e3']);
 });
 
+test('수강생 명단: API는 담당 강사의 요청이 있으면 모든 신청에 대해 memo를 포함한 응답을 보내고, seed.ts에서 생성된 memo는 빈 문자열임', async () => {
+  const rows = await (await get('/courses/c1/enrollments', auth.instructor1)).json();
+  assert.deepEqual(rows.map((e) => Object.keys(e).sort()), [
+    ['courseId', 'id', 'memo', 'phone', 'userId'],
+    ['courseId', 'id', 'memo', 'phone', 'userId'],
+  ]);
+  assert.deepEqual(rows.map((e) => e.memo), ['', '']);
+});
+
 // 아래 5건은 결함 2(docs/v2-defects.md)를 잡는다. 번호는 docs/diagnosis/defect-2.md 3.4절의 그림과 같다.
 test('수강생 명단 1: API는 토큰 없는 요청에 401로 응답함', async () => {
   const res = await get('/courses/c1/enrollments');

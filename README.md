@@ -14,14 +14,14 @@
 
 | 구성 | 위치 | 상태 |
 |---|---|---|
-| 웹 (Next.js 14) | `apps/web` | Next.js 서버가 로그인 요청에 포함된 아이디와 비밀번호를 API에 보내고, 신청 조회도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. lint(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`를 사용한 곳을 오류로 보고합니다. 테스트 14건 |
-| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 138건 |
+| 웹 (Next.js 14) | `apps/web` | Next.js 서버가 로그인 요청에 포함된 아이디와 비밀번호를 API에 보내고, 신청 조회도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. lint(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`, `dangerouslySetInnerHTML`을 사용한 곳을 오류로 보고합니다. 테스트 37건 |
+| API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 토큰 발급·검증, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 173건 |
 | DB (PostgreSQL 18) | `compose.yaml`, `apps/api/prisma` | Prisma 마이그레이션과 더미 seed |
-| CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현. 결함 4는 Next.js 서버도 띄움 |
+| CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `packet-capture`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현. 결함 4, 결함 5, 결함 7은 Next.js 서버도 띄움 |
 | 네트워크 정책 | `k8s/` | kind와 Cilium으로 웹 앱에 적용해 검증 |
-| v2의 의도된 결함 | [docs/v2-defects.md](docs/v2-defects.md) | 8개 중 6개를 다뤘습니다. 진단 보고서: [결함 1](docs/diagnosis/defect-1.md), [결함 2](docs/diagnosis/defect-2.md), [결함 3](docs/diagnosis/defect-3.md), [결함 4](docs/diagnosis/defect-4.md), [결함 6](docs/diagnosis/defect-6.md), [결함 8](docs/diagnosis/defect-8.md) |
+| v2의 의도된 결함 | [docs/v2-defects.md](docs/v2-defects.md) | 8개를 모두 다뤘습니다. 진단 보고서: [결함 1](docs/diagnosis/defect-1.md), [결함 2](docs/diagnosis/defect-2.md), [결함 3](docs/diagnosis/defect-3.md), [결함 4](docs/diagnosis/defect-4.md), [결함 5](docs/diagnosis/defect-5.md), [결함 6](docs/diagnosis/defect-6.md), [결함 7](docs/diagnosis/defect-7.md), [결함 8](docs/diagnosis/defect-8.md) |
 
-다음 순서는 `v2/09-web-enroll`(웹의 신청하기와 취소, 결함 5·7)입니다.
+다음 순서는 `v2/10-readme`(README 개편)입니다.
 
 ### API의 권한 표
 
@@ -72,7 +72,7 @@ git diff vulnerable fixed -- app lib middleware.ts   # 인가 구조가 어떻�
 git diff vulnerable fixed -- tests                   # 무엇으로 검증했는지
 ```
 
-v2의 결함은 결함 태그(`v2-defect-N`)와 수정 태그(`v2-fix-N`) 한 쌍으로 확인합니다. 지금은 결함 1~4, 6, 8의 태그가 있습니다. 결함 하나를 다루는 PR에서 태그 한 쌍을 추가합니다.
+v2의 결함은 결함 태그(`v2-defect-N`)와 수정 태그(`v2-fix-N`) 한 쌍으로 확인합니다. 지금은 결함 1~8의 태그가 있습니다. 결함 하나를 다루는 PR에서 태그 한 쌍을 추가합니다.
 ```bash
 git diff v2-defect-N v2-fix-N -- apps                # 결함 N을 어떻게 고쳤는지
 git checkout v2-defect-N                             # 결함 N의 상태 재현
@@ -99,7 +99,7 @@ cp .env.example .env
 npm ci --ignore-scripts
 npm run db:generate && npm run build
 npm run db:migrate && npm run db:seed
-npm test                           # 134건
+npm test                           # 173건
 npm start                          # http://127.0.0.1:4000/health/ready
 ```
 
@@ -111,11 +111,20 @@ cp .env.example .env.local
 npm ci
 npm run lint    # oxlint. 규칙은 .oxlintrc.json
 npm run build
-npm test        # 14건. 테스트가 API와 Next.js 서버를 띄운다
+npm test        # 37건. 테스트가 API와 Next.js 서버를 띄운다
 npm run dev     # 수동 확인
 ```
 
 데모 계정 (더미): `student1`/`student1-pass`, `student2`/`student2-pass`, `instructor1`/`instructor1-pass`, `instructor2`/`instructor2-pass`, `admin1`/`admin1-pass`
+
+### 패킷 캡처 (`.github/scripts/packet-capture.mjs`)
+Docker와 Node 24가 필요합니다. 패킷은 `nicolaka/netshoot` 컨테이너 안의 `tcpdump`로 캡처하므로 호스트에 `tcpdump`나 Wireshark를 설치하지 않아도 됩니다. 먼저 위의 API 절과 웹 절대로 `apps/api`와 `apps/web`을 빌드합니다.
+```bash
+node .github/scripts/packet-capture.mjs
+```
+스크립트는 도커 네트워크 하나에 DB, API, Next.js 서버 컨테이너를 띄우고, Next.js 서버와 API 사이(구간 2)와 API와 DB 사이(구간 3)의 패킷을 캡처합니다. 스크립트는 로그인에 쓴 비밀번호, access token, refresh token이 패킷에 포함된 횟수를 출력하고, 값은 출력하지 않습니다. 기대한 결과와 다르면 종료 코드 1로 끝납니다. 기대한 결과는 스크립트의 첫 주석에 있습니다.
+
+pcap 파일에는 access token, refresh token, 비밀번호, 전화번호 값이 포함됩니다. 스크립트는 pcap 파일을 임시 폴더에만 저장하고 끝나기 전에 삭제합니다. `compose.yaml`의 PostgreSQL(127.0.0.1:5433)은 쓰지 않습니다. CI에서는 `packet-capture` 잡이 같은 스크립트를 실행합니다([docs/ci-hardening.md](docs/ci-hardening.md)).
 
 ## 공급망 메모
 - 처음 기준 버전은 `next@14.2.24`였습니다. 이 버전에는 공개된 미들웨어 우회 보안 권고(CVE-2025-29927)가 있어, 수정 버전인 `14.2.25`로 업그레이드했습니다(커밋 "next 14.2.25로 상향"). 이 미들웨어 우회는 결함 3번과 같은 문제입니다. 인증과 인가를 미들웨어에서만 하면, 미들웨어를 우회한 요청은 인증과 인가 없이 핸들러까지 갑니다. 이 저장소에는 해당 취약점을 재현하는 코드가 없습니다.

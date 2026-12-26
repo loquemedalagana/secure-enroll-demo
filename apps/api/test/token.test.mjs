@@ -23,10 +23,10 @@ function signed(payload, header = HEADER) {
   return `${input}.${createHmac('sha256', SECRET).update(input).digest('base64url')}`;
 }
 
-test('발급: 발급한 토큰은 검증을 통과하고, verifyToken은 sub와 만료 시각(1시간 뒤)을 반환함', () => {
+test('발급: 발급한 토큰은 검증을 통과하고, verifyToken은 sub와 만료 시각(15분 뒤)을 반환함', () => {
   const token = issueToken('u1', SECRET, NOW);
   assert.deepEqual(verifyToken(token, SECRET, NOW), { sub: 'u1', exp: NOW_SECONDS + TOKEN_TTL_SECONDS });
-  assert.equal(TOKEN_TTL_SECONDS, 3600);
+  assert.equal(TOKEN_TTL_SECONDS, 900);
 });
 
 test('발급: 발급한 토큰은 JWT 형식(<헤더>.<페이로드>.<서명>)이고, 토큰의 헤더는 {"alg":"HS256","typ":"JWT"}임', () => {
