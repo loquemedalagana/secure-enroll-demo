@@ -148,6 +148,18 @@ test('인증: API는 발급한 적이 없는 refresh token과 만료된 refresh 
   assert.equal((await rowOf(refreshToken)).revoked, false);
 });
 
+test('세션 관리: API는 로그인 요청을 받으면 해당 사용자의 만료된 refresh token의 행을 삭제하고, 만료되지 않은 행과 다른 사용자의 행은 삭제하지 않음', async () => {
+  const expired = (await login('student5')).refreshToken;
+  const valid = (await login('student5')).refreshToken;
+  const others = (await login('student6')).refreshToken;
+  await db.query(`update refresh_tokens set "expiresAt" = '2000-01-01' where "tokenHash" = any($1)`, [[sha256(expired), sha256(others)]]);
+
+  await login('student5');
+  assert.equal(await rowOf(expired), undefined);
+  assert.ok(await rowOf(valid));
+  assert.ok(await rowOf(others));
+});
+
 test('재사용 탐지: API는 이미 폐기된 refresh token을 받으면 401로 응답하고, 같은 familyId에 폐기되지 않고 만료되지 않은 refresh token이 있으면 해당 사용자의 refresh token을 모두 폐기하며, 다른 사용자의 refresh token은 폐기하지 않음', async () => {
   const other = (await login('student4')).refreshToken;
   // student5가 노트북과 휴대폰에서 로그인한다. familyId가 서로 다른 행 두 개가 저장된다.

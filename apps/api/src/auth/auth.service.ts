@@ -38,6 +38,8 @@ export class AuthService {
     });
     const matched = await verifyPassword(password, user?.passwordHash ?? (await this.dummyHash));
     if (!user || !matched) throw new UnauthorizedException();
+    // 로그인한 사용자의 만료된 refresh_tokens 행을 삭제한다.
+    await this.prisma.refreshToken.deleteMany({ where: { userId: user.id, expiresAt: { lte: new Date() } } });
     const refreshToken = newRefreshToken();
     const csrfToken = newCsrfToken();
     await this.prisma.refreshToken.create({
