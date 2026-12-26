@@ -5,6 +5,7 @@ export default function LogoutButton({ csrfToken }: { csrfToken: string }) {
   async function onClick() {
     const res = await fetch('/api/logout', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken }, body: '{}' });
     if (res.status === 204) window.location.href = '/login';
+    else window.alert(`로그아웃 실패 (${res.status})`);
   }
   return (
     <button type="button" onClick={onClick}>
