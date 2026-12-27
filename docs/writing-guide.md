@@ -126,6 +126,7 @@
 | mock | DB를 흉내 내다 | 테스트에서 실제 구성 요소(PostgreSQL) 대신 쓰는, 미리 정한 값을 반환하는 코드. 영문 그대로 씁니다 |
 | Summary | 작업 요약 | 스크립트가 `GITHUB_STEP_SUMMARY` 파일에 쓴 표와 문장을 GitHub이 실행 화면의 Summary에 job마다 보여 줍니다. GitHub 화면에 적힌 이름을 영문 그대로 씁니다. 진단 보고서의 절 제목 "요약"은 Summary와 다른 것이므로 그대로 씁니다 |
 | ruleset | 규칙 세트 | GitHub 저장소 설정에서 브랜치나 태그에 적용하는 규칙의 묶음입니다. GitHub 화면에 적힌 이름을 영문 그대로 씁니다 |
+| Release | 릴리스, 배포판 | GitHub의 Releases 화면에 태그와 함께 올리는 설명입니다. GitHub 화면에 적힌 이름을 영문 그대로 씁니다 |
 | job | 잡 | GitHub Actions의 워크플로 안에서 따로 실행되는 단위입니다. GitHub 화면에 적힌 이름을 영문 그대로 씁니다. "`web` job", "job 하나를 실행합니다"라고 씁니다 |
 | runner | 러너 | GitHub Actions가 job을 실행하는 기계입니다. GitHub 화면과 문서에 적힌 이름을 영문 그대로 씁니다. "GitHub이 제공하는 runner", "runner에서 `npm ci`를 실행합니다"라고 씁니다 |
 | seed | 시드 | 테스트와 재현 스크립트가 쓰는 더미 데이터를 DB에 넣는 일입니다. `apps/api`의 `npm run db:seed`가 실행합니다. 명령의 이름을 영문 그대로 씁니다. "DB에 마이그레이션과 seed를 적용합니다"라고 씁니다 |
