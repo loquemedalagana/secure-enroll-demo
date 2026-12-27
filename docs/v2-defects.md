@@ -76,7 +76,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 결함은 모두 세미나 신청 서비스의 기능(강의, 신청, 학생·강사·관리자 역할)에 넣습니다. 분류는 OWASP Top 10 2025와 CWE를 따릅니다.
 
-### 결함 1. 컨트롤러에 Guard를 붙이지 않음 (인증 누락)
+### 결함 1. 컨트롤러에 `@UseGuards`를 붙이지 않음 (인증 누락)
 
 - **분류**: A07 Authentication Failures / CWE-306 (중요 기능의 인증 누락)
 - **어떻게 생기는가**: 인가 Guard를 추가하면서, 인증 Guard와 인가 Guard를 전역(`APP_GUARD`)으로 등록하던 것을 컨트롤러마다 `@UseGuards`로 붙이는 방식으로 바꿉니다. 새로 만든 관리자 컨트롤러(`AdminController`)에는 `@UseGuards`를 붙이지 않습니다. 그 결과 API는 `GET /admin/enrollments` 요청에 토큰 확인 없이 응답합니다. 핸들러에 `@Authorize('admin:read')`가 붙어 있지만, 이 컨트롤러에는 인가 Guard가 적용되지 않아서 `can()`이 호출되지 않습니다.
@@ -85,7 +85,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **검증 테스트**: 토큰 없이 `GET /admin/enrollments` → 401, 학생 토큰으로 → 403. API의 모든 경로에 토큰 없이 요청해 `@Public`이 아닌 경로가 모두 401인지 확인하는 테스트 1건.
 - **브랜치**: `v2/05-authorization`
 
-### 결함 2. 경로의 앞부분만 비교해 공개 여부를 판단 (인증 누락)
+### 결함 2. 경로의 앞부분만 비교하는 공개 조건 (인증 누락)
 
 - **분류**: A07 Authentication Failures / CWE-306 (중요 기능의 인증 누락)
 - **어떻게 생기는가**: 강의 목록(`GET /courses`)을 로그인 없이 보여 주려고, Guard가 공개 여부를 판단하는 곳에 "경로가 `/courses`로 시작하면 공개"라는 조건을 넣습니다. 그 결과 API는 똑같이 `/courses`로 시작하는 수강생 명단 요청(`GET /courses/:id/enrollments`)에도 토큰 확인을 건너뛰고 응답합니다.
@@ -94,7 +94,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **검증 테스트**: 토큰 없이 `GET /courses` → 200, 토큰 없이 `GET /courses/c1/enrollments` → 401.
 - **브랜치**: `v2/05-authorization`. 결함 1과 같은 파일을 고치므로 한 브랜치에서 순서대로 다루고, 태그는 따로 둡니다.
 
-### 결함 3. 서버 로그에 비밀번호와 토큰이 남음
+### 결함 3. 헤더와 request body를 서버 로그에 기록 (로그를 읽은 사람에게 비밀번호와 토큰이 노출됨)
 
 - **분류**: A09 Security Logging and Alerting Failures / CWE-532 (로그 파일에 민감 정보 기록)
 - **어떻게 생기는가**: 요청 로그([`common/request-log.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-3/apps/api/src/common/request-log.ts))는 요청마다 메서드, 주소, 상태 코드, 요청을 처리하는 데 걸린 시간을 서버 로그에 기록합니다. 이 요청 로그를 추가하면서, 인증이 정상으로 동작하는지 확인하려고 넣은 `console.log` 두 줄이 코드에 남아 있습니다. 인증 Guard는 `console.log('auth header', header)`([`auth/auth.guard.ts` 22행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-3/apps/api/src/auth/auth.guard.ts#L22))로 `Authorization` 헤더를 서버 로그에 기록합니다. 로그인 핸들러는 `console.log('login', body)`([`auth/auth.controller.ts` 18행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-3/apps/api/src/auth/auth.controller.ts#L18))로 `POST /auth/login`의 request body를 서버 로그에 기록합니다. 그래서 토큰과 비밀번호가 서버 로그에 남습니다.
@@ -112,7 +112,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **검증 테스트**: [`apps/web/tests/login.test.mjs` 41행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/web/tests/login.test.mjs#L41)의 "쿠키 보안 속성: Next.js 서버는 로그인 응답의 Set-Cookie 헤더에 HttpOnly 속성을 포함함"이 `student1`로 `POST /api/login`을 보내고, 응답의 `Set-Cookie` 헤더의 속성 이름에 `HttpOnly`가 있는지 확인합니다. oxlint([`apps/web/.oxlintrc.json`](https://github.com/loquemedalagana/secure-enroll-demo/blob/34781a3/apps/web/.oxlintrc.json))는 `apps/web`의 코드에서 `localStorage`, `sessionStorage`, `document.cookie`를 사용한 곳을 오류로 보고합니다.
 - **브랜치**: `v2/08-web-to-api`
 
-### 결함 5. 상태를 변경하는 요청을 GET으로 받음
+### 결함 5. Next.js 서버가 신청 취소를 GET 요청으로 받음 (CSRF)
 
 - **분류**: A01 Broken Access Control / CWE-352 (CSRF)
 - **어떻게 생기는가**: 웹에 신청 취소를 `GET /api/enrollments/:id/cancel`로 만듭니다. 쿠키가 `SameSite=Lax`여도 브라우저는 다른 사이트에서 시작된 최상위 GET 이동에는 쿠키를 붙입니다.
@@ -131,7 +131,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
 - **검증 테스트**: 조건을 항상 참으로 만드는 검색어(tautology 기반)나 다른 테이블을 합치는 검색어(UNION 기반)를 보내도, 제목에 그 검색어가 포함된 강의만 응답에 나옵니다.
 - **브랜치**: `v2/07-enroll-create`
 
-### 결함 7. 신청 메모를 HTML로 그대로 출력 (저장형 XSS)
+### 결함 7. Next.js 서버가 신청 메모를 HTML sanitization 없이 출력함 (저장형 XSS)
 
 - **분류**: A05 Injection / CWE-79 (크로스 사이트 스크립팅)
 - **어떻게 생기는가**: 신청할 때 적는 메모를 웹의 수강생 명단 화면이 HTML로 그대로 출력합니다.
@@ -143,7 +143,7 @@ git checkout v2-defect-N                  # 결함 상태 재현
   - [69행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-7/apps/web/tests/roster.test.mjs#L69): `alert(1)`과 `javascript:`가 없는지 확인합니다.
 - **브랜치**: `v2/09-web-enroll`
 
-### 결함 8. request body의 사용자 id를 신뢰 (IDOR)
+### 결함 8. 신청자를 request body에서 읽음 (IDOR)
 
 - **분류**: A01 Broken Access Control / CWE-639 (사용자가 제어하는 키를 통한 인가 우회)
 - **어떻게 생기는가**: API는 신청을 받을 때(`POST /enrollments`) 신청자를 request body의 `userId` 필드로 정합니다.
