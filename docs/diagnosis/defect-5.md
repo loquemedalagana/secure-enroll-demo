@@ -287,9 +287,9 @@ flowchart TB
 | 주체 | 정상으로 동작합니다. Next.js 서버는 `session` 쿠키의 access token을 `Authorization` 헤더에 넣어 API에 보내고, 인증 Guard가 access token을 검증하고 `req.user = user`를 실행합니다 | [`apps/web/lib/auth.ts` 13\~15행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/lib/auth.ts#L13-L15), [`apps/api/src/auth/auth.guard.ts` 26\~29행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/auth/auth.guard.ts#L26-L29) |
 | 시행 (PEP) | 정상으로 동작합니다. API는 토큰 없는 요청에 401로, `can()`이 `false`를 반환한 요청에 403으로 응답합니다 | [`apps/api/src/auth/auth.guard.ts` 27행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/auth/auth.guard.ts#L27), [`apps/api/src/authz/authz.guard.ts` 62행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/authz/authz.guard.ts#L62) |
 | 판단 (PE) | 정상으로 동작합니다. `can()`은 `enrollment:cancel`을 `user.role === 'admin'`이거나 `user.role === 'student' && resource.ownerId === user.id`인 요청에 허용합니다 | [`apps/api/src/authz/policy.ts` 44\~48행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/api/src/authz/policy.ts#L44-L48) |
-| 요청이 시작된 곳 | **Next.js 서버는 신청 취소를 GET 요청으로 받고, 요청이 세미나 신청 서비스의 화면에서 시작됐는지를 확인하지 않습니다. 이 부분이 결함이고, 그 결과 공격자가 만든 사이트의 링크로 학생의 신청을 학생의 권한으로 취소할 수 있는 취약점(CSRF)이 생깁니다** | [`apps/web/app/api/enrollments/[id]/cancel/route.ts` 8\~12행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/%5Bid%5D/cancel/route.ts#L8-L12) |
+| 요청이 시작된 지점 | **Next.js 서버는 신청 취소를 GET 요청으로 받고, 요청이 세미나 신청 서비스의 화면에서 시작됐는지를 확인하지 않습니다. 이 부분이 결함이고, 그 결과 공격자가 만든 사이트의 링크로 학생의 신청을 학생의 권한으로 취소할 수 있는 취약점(CSRF)이 생깁니다** | [`apps/web/app/api/enrollments/[id]/cancel/route.ts` 8\~12행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-5/apps/web/app/api/enrollments/%5Bid%5D/cancel/route.ts#L8-L12) |
 
-결함 8에서는 판단이 끝난 뒤에 핸들러가 신청자를 request body의 `userId`로 정했습니다. 결함 5에서는 주체, 시행, 판단이 모두 정상으로 동작합니다. API가 받는 access token은 신청자인 학생의 access token이고, `can()`은 신청자의 취소 요청을 허용합니다. 요청을 시작한 곳이 공격자가 만든 사이트의 페이지라는 사실은 주체, 시행, 판단의 입력에 없습니다.
+결함 8에서는 판단이 끝난 뒤에 핸들러가 신청자를 request body의 `userId`로 정했습니다. 결함 5에서는 주체, 시행, 판단이 모두 정상으로 동작합니다. API가 받는 access token은 신청자인 학생의 access token이고, `can()`은 신청자의 취소 요청을 허용합니다. 요청이 시작된 지점이 공격자가 만든 사이트의 페이지라는 사실은 주체, 시행, 판단의 입력에 없습니다.
 
 제로 트러스트의 원칙으로 보면, 결함 상태의 Next.js 서버는 주체를 요청마다 검증하지만, 쿠키가 포함된 요청은 학생이 보낸 요청이라고 확인하지 않고 신뢰합니다.
 
@@ -517,7 +517,3 @@ Next.js 서버는 `GET /api/enrollments/<신청 id>/cancel` 요청에 404로 응
 |---|---|
 | `ci` | 통과. `api`, `web`, `audit` 두 개, `netpol`, `packet-capture` job이 통과했습니다 ([실행 50611981322](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/50611981322)) |
 | `defects` | 통과. `defect 5` job은 결함 태그에서 "판정: 취약 (GET 요청으로 신청이 취소됨)", 수정 태그에서 "판정: 양호 (GET 요청으로 신청이 취소되지 않음)"을 출력했습니다. 결함 태그의 코드에 수정 태그의 웹 테스트를 실행하면 27건 중 3건이 실패하고, 수정 태그의 코드에서는 27건이 모두 통과합니다 ([실행 50611981261](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/50611981261)) |
-
-## 6. Burp Suite 진단 기록
-
-작성 전.
