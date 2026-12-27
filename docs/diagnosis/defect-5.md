@@ -517,7 +517,3 @@ Next.js 서버는 `GET /api/enrollments/<신청 id>/cancel` 요청에 404로 응
 |---|---|
 | `ci` | 통과. `api`, `web`, `audit` 두 개, `netpol`, `packet-capture` job이 통과했습니다 ([실행 50611981322](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/50611981322)) |
 | `defects` | 통과. `defect 5` job은 결함 태그에서 "판정: 취약 (GET 요청으로 신청이 취소됨)", 수정 태그에서 "판정: 양호 (GET 요청으로 신청이 취소되지 않음)"을 출력했습니다. 결함 태그의 코드에 수정 태그의 웹 테스트를 실행하면 27건 중 3건이 실패하고, 수정 태그의 코드에서는 27건이 모두 통과합니다 ([실행 50611981261](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/50611981261)) |
-
-## 6. Burp Suite 진단 기록
-
-작성 전.

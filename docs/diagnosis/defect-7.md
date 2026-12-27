@@ -560,7 +560,3 @@ API는 메모를 sanitize하지 않고 저장합니다(4.1절의 "감수하는 �
 | [`d0f9173`](https://github.com/loquemedalagana/secure-enroll-demo/commit/d0f9173) `1cec4a0`을 revert | 통과. `web` job의 `npm run lint` 단계가 "Found 0 warnings and 0 errors."를 출력하고, `npm test` 단계에서 37건이 모두 통과했습니다 ([실행 51724962018](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724962018)) | 통과. `defect 7` job은 결함 태그에서 "판정: 취약 (수강생 명단 화면의 HTML에 onerror 속성이 남음)", 수정 태그에서 "판정: 양호 (수강생 명단 화면의 HTML에 onerror 속성이 없음)"을 출력했습니다. 결함 태그의 코드에 수정 태그의 웹 테스트를 실행하면 35건 중 2건이 실패하고, 수정 태그의 코드에서는 35건이 모두 통과합니다 ([실행 51724961960](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724961960)) |
 
 `1cec4a0`의 `ci` 실행과 `defects` 실행은 처음에 취소되었습니다. 표에 적은 결과는 취소된 실행을 다시 실행한 결과입니다. `ci` 워크플로와 `defects` 워크플로에는 `concurrency`의 `cancel-in-progress: true`가 있습니다([`.github/workflows/ci.yml` 15\~17행](https://github.com/loquemedalagana/secure-enroll-demo/blob/d0f9173/.github/workflows/ci.yml#L15-L17), [`.github/workflows/defects.yml` 21\~23행](https://github.com/loquemedalagana/secure-enroll-demo/blob/d0f9173/.github/workflows/defects.yml#L21-L23)). `d0f9173`은 `1cec4a0`의 `ci` 실행과 `defects` 실행이 끝나기 전에 푸시되었습니다.
-
-## 6. Burp Suite 진단 기록
-
-작성 전.
