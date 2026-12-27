@@ -154,16 +154,16 @@ git checkout v2-defect-N                  # 결함 상태 재현
 
 ## 4. 진행표
 
-| # | 결함 | 브랜치 | 결함 태그 | 수정 태그 | 상태 |
-|---|---|---|---|---|---|
-| 1 | 인증 누락 (컨트롤러에 Guard를 붙이지 않음) | `v2/05-authorization` | `v2-defect-1` | `v2-fix-1` | 수정함. [보고서](diagnosis/defect-1.md) |
-| 2 | 인증 누락 (경로의 앞부분만 비교) | `v2/05-authorization` | `v2-defect-2` | `v2-fix-2` | 수정함. [보고서](diagnosis/defect-2.md) |
-| 3 | 서버 로그에 비밀번호와 토큰이 남음 | `v2/06-logging` | `v2-defect-3` | `v2-fix-3` | 수정함. [보고서](diagnosis/defect-3.md) |
-| 4 | 페이지의 스크립트가 토큰을 읽을 수 있음 (쿠키를 `httpOnly` 없이 설정) | `v2/08-web-to-api` | `v2-defect-4` | `v2-fix-4` | 수정함. [보고서](diagnosis/defect-4.md) |
-| 5 | 상태 변경을 GET으로 받음 | `v2/09-web-enroll` | `v2-defect-5` | `v2-fix-5` | 수정함. [보고서](diagnosis/defect-5.md) |
-| 6 | SQL 인젝션 | `v2/07-enroll-create` | `v2-defect-6` | `v2-fix-6` | 수정함. [보고서](diagnosis/defect-6.md) |
-| 7 | 저장형 XSS | `v2/09-web-enroll` | `v2-defect-7` | `v2-fix-7` | 수정함. [보고서](diagnosis/defect-7.md) |
-| 8 | IDOR (request body의 사용자 id 신뢰) | `v2/07b-enroll-create` | `v2-defect-8` | `v2-fix-8` | 수정함. [보고서](diagnosis/defect-8.md) |
+| # | 결함 (코드의 잘못) | 취약점 (그 결과) | 브랜치 | 결함 태그 | 수정 태그 | 상태 |
+|---|---|---|---|---|---|---|
+| 1 | 컨트롤러에 `@UseGuards`를 붙이지 않음 | 인증 없이 전체 신청 목록을 조회할 수 있음. 인증 누락 | `v2/05-authorization` | `v2-defect-1` | `v2-fix-1` | 수정함. [보고서](diagnosis/defect-1.md) |
+| 2 | 경로의 앞부분만 비교하는 공개 조건 | 인증 없이 수강생 명단을 조회할 수 있음. 인증 누락 | `v2/05-authorization` | `v2-defect-2` | `v2-fix-2` | 수정함. [보고서](diagnosis/defect-2.md) |
+| 3 | 헤더와 request body를 서버 로그에 기록 | 로그를 읽은 사람에게 비밀번호와 토큰이 노출됨 | `v2/06-logging` | `v2-defect-3` | `v2-fix-3` | 수정함. [보고서](diagnosis/defect-3.md) |
+| 4 | Next.js 서버가 토큰이 포함된 쿠키를 `httpOnly` 없이 설정 | 페이지의 스크립트가 `document.cookie`를 통해 토큰을 읽을 수 있음 | `v2/08-web-to-api` | `v2-defect-4` | `v2-fix-4` | 수정함. [보고서](diagnosis/defect-4.md) |
+| 5 | Next.js 서버가 신청 취소를 GET 요청으로 받음 | CSRF | `v2/09-web-enroll` | `v2-defect-5` | `v2-fix-5` | 수정함. [보고서](diagnosis/defect-5.md) |
+| 6 | 검색어를 SQL 문자열에 이어 붙임 | SQL 인젝션 | `v2/07-enroll-create` | `v2-defect-6` | `v2-fix-6` | 수정함. [보고서](diagnosis/defect-6.md) |
+| 7 | Next.js 서버가 신청 메모를 HTML sanitization 없이 출력함 | 저장형 XSS | `v2/09-web-enroll` | `v2-defect-7` | `v2-fix-7` | 수정함. [보고서](diagnosis/defect-7.md) |
+| 8 | 신청자를 request body에서 읽음 | IDOR | `v2/07b-enroll-create` | `v2-defect-8` | `v2-fix-8` | 수정함. [보고서](diagnosis/defect-8.md) |
 
 번호는 결함을 정한 순서이고 다루는 순서와 다를 수 있습니다.
 
