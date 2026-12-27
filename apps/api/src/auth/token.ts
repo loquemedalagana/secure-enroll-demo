@@ -4,7 +4,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 // 토큰의 헤더는 {"alg":"HS256","typ":"JWT"}다.
 // 페이로드에는 sub와 exp만 있다. sub는 사용자의 id다. 역할은 페이로드에 포함하지 않고 요청마다 DB에서 읽는다. 그래서 역할을 변경하면 다음 요청부터 반영된다.
 // 서명은 HMAC-SHA256(키, "<헤더 base64url>.<페이로드 base64url>")이고 키는 API에만 있다.
-export const TOKEN_TTL_SECONDS = 60 * 60;
+export const TOKEN_TTL_SECONDS = 15 * 60;
 
 export type TokenPayload = { sub: string; exp: number };
 

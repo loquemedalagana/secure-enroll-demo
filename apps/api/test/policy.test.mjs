@@ -35,6 +35,8 @@ const cases = [
   ['can()은 알 수 없는 역할(guest)의 신청 목록 조회를 거부함', { id: 'x', role: 'guest' }, 'enrollment:list', undefined, false],
   ['can()은 student의 본인 정보 조회를 허용함', student, 'self:read', undefined, true],
   ['can()은 비로그인 요청의 본인 정보 조회를 거부함', null, 'self:read', undefined, false],
+  ['can()은 student의 CSRF token 확인을 허용함', student, 'csrf:verify', undefined, true],
+  ['can()은 비로그인 요청의 CSRF token 확인을 거부함', null, 'csrf:verify', undefined, false],
   // 수강생 명단. 대상은 강의이고 담당 강사만 채운다.
   ['can()은 비로그인 요청의 수강생 명단 조회를 거부함', null, 'roster:read', { instructorId: 'i1' }, false],
   ['can()은 student의 수강생 명단 조회를 본인이 신청한 강의여도 거부함', student, 'roster:read', { instructorId: 'i1' }, false],

@@ -8,6 +8,30 @@
 //   --expect를 지정하면, 재현 스크립트는 판정이 기대와 다른 경우 종료 코드 1로 끝난다.
 
 export const BASE = process.env.API_BASE ?? 'http://127.0.0.1:4000';
+// Next.js 서버의 주소. Next.js 서버의 결함(결함 4)을 재현하는 스크립트가 쓴다.
+export const WEB_BASE = process.env.WEB_BASE ?? 'http://127.0.0.1:3000';
+
+// 더미 계정으로 Next.js 서버의 POST /api/login에 로그인한다. 비밀번호는 시드의 규칙("<username>-pass")대로 만든다.
+// 응답(res)과, 응답의 Set-Cookie 헤더에서 이름으로 찾은 session 쿠키와 refresh 쿠키의 값(cookies)을 반환한다.
+// 응답에 없는 쿠키의 값은 undefined다. 결함 4의 결함 태그와 수정 태그의 Next.js 서버는 refresh 쿠키를 설정하지 않는다.
+export async function webLogin(username) {
+  const res = await fetch(`${WEB_BASE}/api/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username, password: `${username}-pass` }),
+  });
+  if (res.status !== 200) throw new Error(`로그인 실패: ${username} (${res.status})`);
+  const cookies = {};
+  for (const name of ['session', 'refresh']) {
+    cookies[name] = setCookieHeader(res, name)?.split(';')[0].slice(name.length + 1);
+  }
+  return { res, cookies };
+}
+
+// 응답의 Set-Cookie 헤더 가운데 이름이 name인 쿠키의 헤더("name=<값>; Path=/; …")를 반환한다. 없으면 undefined다.
+export function setCookieHeader(res, name) {
+  return res.headers.getSetCookie().find((value) => value.startsWith(`${name}=`));
+}
 
 // 더미 계정으로 로그인해 Authorization 헤더에 넣을 값(Bearer <토큰>)을 반환한다. 비밀번호는 시드의 규칙("<username>-pass")대로 만든다.
 export async function bearerFor(username) {
@@ -33,7 +57,7 @@ export async function summarize(res) {
 }
 
 export function describe({ status, rows, fields }) {
-  const parts = [`상태 ${status}`];
+  const parts = [`상태 코드 ${status}`];
   if (rows !== null) parts.push(`${rows}건`);
   if (fields.length > 0) parts.push(`필드: ${fields.join(', ')}`);
   return parts.join(' · ');

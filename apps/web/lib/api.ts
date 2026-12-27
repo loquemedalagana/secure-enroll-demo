@@ -5,6 +5,8 @@ export type ApiResponse<T> = { status: number; body: T | null };
 // Enrollment과 Course는 API의 응답에 포함된 신청과 강의의 형식이다(apps/api의 EnrollmentView, CourseView).
 export type Enrollment = { id: string; userId: string; courseId: string; phone: string };
 export type Course = { id: string; title: string };
+// RosterEntry는 API의 수강생 명단 응답에 포함된 신청의 형식이다(apps/api의 RosterView). 신청 메모(memo)가 들어 있다.
+export type RosterEntry = Enrollment & { memo: string };
 
 type Options = { method?: 'GET' | 'POST' | 'DELETE'; token?: string; body?: unknown };
 

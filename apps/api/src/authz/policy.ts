@@ -14,7 +14,8 @@ export type Action =
   | 'enrollment:create' // 신청 생성
   | 'enrollment:cancel' // 신청 한 건 취소
   | 'admin:read' // 전체 신청 목록
-  | 'self:read'; // 본인의 id와 역할
+  | 'self:read' // 본인의 id와 역할
+  | 'csrf:verify'; // 본인의 CSRF token 확인
 
 // can()이 비교하는 대상의 속성이다. ownerId는 신청자의 id이고, instructorId는 그 신청의 강의를 담당하는 강사의 id다.
 // 인가 Guard가 DB에서 읽어 can()에 넘긴다. 대상이 강의이면 신청자가 없으므로 instructorId만 넘긴다.
@@ -29,6 +30,7 @@ export function can(user: AuthUser | null, action: Action, resource?: Resource):
   switch (action) {
     case 'self:read':
     case 'enrollment:list':
+    case 'csrf:verify':
       return true;
     case 'admin:read':
       return user.role === 'admin';

@@ -40,7 +40,7 @@ export class AuthzGuard implements CanActivate {
     if (rule.resource === 'enrollment') {
       const id = req.params['id'];
       const enrollment =
-        typeof id === 'string'
+        typeof id === 'string' && !id.includes('\0')
           ? await this.prisma.enrollment.findUnique({
               where: { id },
               select: { userId: true, course: { select: { instructorId: true } } },
@@ -51,7 +51,7 @@ export class AuthzGuard implements CanActivate {
     } else if (rule.resource === 'course') {
       const id = req.params['id'];
       const course =
-        typeof id === 'string' ? await this.prisma.course.findUnique({ where: { id }, select: { instructorId: true } }) : null;
+        typeof id === 'string' && !id.includes('\0') ? await this.prisma.course.findUnique({ where: { id }, select: { instructorId: true } }) : null;
       if (!course) throw new NotFoundException();
       resource = { instructorId: course.instructorId };
     }
