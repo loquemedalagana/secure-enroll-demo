@@ -13,7 +13,7 @@
 
 | 구성 | 위치 | 내용 |
 |---|---|---|
-| 웹 (Next.js 14) | `apps/web` | 로그인, 로그아웃, 신청 조회, 신청, 신청 취소, 수강생 명단 화면. Next.js 서버는 아이디와 비밀번호를 직접 확인하지 않고 API에 보내고, 신청 조회·신청·신청 취소도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. Next.js 서버는 상태를 변경하는 요청(로그인, 로그아웃, 신청, 신청 취소)에서 `Origin` 헤더를 확인합니다. 로그인, 로그아웃, 신청 요청에서는 `Content-Type` 헤더도 확인합니다. 신청과 신청 취소 요청에서는 CSRF token도 확인합니다. 로그아웃 요청에서는 `session` 쿠키의 access token이 유효하면 CSRF token을 확인합니다. lint(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`, `dangerouslySetInnerHTML`을 사용한 곳을 오류로 보고합니다. 테스트 37건 |
+| 웹 (Next.js 14) | `apps/web` | 로그인, 로그아웃, 신청 조회, 신청, 신청 취소, 수강생 명단 화면. Next.js 서버는 아이디와 비밀번호를 직접 확인하지 않고 API에 보냅니다. 신청 조회, 신청, 신청 취소도 API에 요청합니다. 토큰이 포함된 쿠키(`session`)는 `httpOnly`로 설정합니다. Next.js 서버는 상태를 변경하는 요청(로그인, 로그아웃, 신청, 신청 취소)에서 `Origin` 헤더를 확인합니다. 로그인, 로그아웃, 신청 요청에서는 `Content-Type` 헤더도 확인합니다. 신청과 신청 취소 요청에서는 CSRF token도 확인합니다. 로그아웃 요청에서는 `session` 쿠키의 access token이 유효하면 CSRF token을 확인합니다. lint(oxlint)는 `localStorage`, `sessionStorage`, `document.cookie`, `dangerouslySetInnerHTML`을 사용한 곳을 오류로 보고합니다. 테스트 37건 |
 | API (Nest.js 12) | `apps/api` | 헬스 체크, 로그인, 로그아웃, JWT(HS256) 형식의 access token 발급·검증, refresh token 교체와 재사용 탐지, CSRF token 확인, 전역 인증·인가 Guard, 신청 조회·생성·취소, 강의 목록·검색과 수강생 명단, 요청 로그. 테스트 175건 |
 | DB (PostgreSQL 18) | `compose.yaml`, `apps/api/prisma` | Prisma 마이그레이션과 더미 seed |
 | CI | `.github/workflows/ci.yml`, `.github/workflows/defects.yml` | `ci`: `web`, `api`, `packet-capture`, `audit`(앱별), `netpol`. `defects`: 결함별로 결함 태그와 수정 태그의 API를 띄워 재현. 결함 4, 결함 5, 결함 7은 Next.js 서버도 띄움 |
@@ -211,7 +211,7 @@ node k8s/verify/run.mjs     # 기준선 → 정책 적용 → 매트릭스 → H
 - 결함 여덟 개는 대표적인 유형이고 전체 목록이 아닙니다. v2는 세션 고정과 로그인 시도 횟수 제한을 다루지 않습니다.
 - API는 refresh token을 폐기하지만 access token은 폐기하지 않습니다. 로그아웃한 뒤에도 access token은 만료(15분)될 때까지 유효합니다.
 - v2는 HTTPS를 쓰지 않습니다. 브라우저와 Next.js 서버 사이, Next.js 서버와 API 사이(구간 2), API와 DB 사이(구간 3)의 패킷은 암호화되지 않습니다.
-- 이 저장소는 배포한 환경이 없어서, 로컬과 CI runner 밖에서는 재현하지 않았습니다.
+- 이 저장소는 배포한 환경이 없습니다. 결함 여덟 개는 로컬과 CI runner에서만 재현했습니다.
 - CI는 브라우저를 실행하지 않습니다.
 - v2의 한계 전체는 [docs/v2-defects.md](docs/v2-defects.md) 5절에, v1의 한계는 [docs/v1.md](docs/v1.md)에 있습니다.
 - 네트워크 계층 검증은 단일 노드 로컬 클러스터(kind)에서 했습니다.
@@ -224,7 +224,7 @@ node k8s/verify/run.mjs     # 기준선 → 정책 적용 → 매트릭스 → H
 
 ## v1
 
-v1은 단일 Next.js 앱입니다. v1의 설명은 [docs/v1.md](docs/v1.md)에 있고, v1의 마지막 상태는 [`v1.4` 태그](https://github.com/loquemedalagana/secure-enroll-demo/tree/v1.4)에 있습니다.
+v1은 단일 Next.js 앱입니다. v1의 설명은 [docs/v1.md](docs/v1.md)에 있습니다. v1의 마지막 상태는 [`v1.4` 태그](https://github.com/loquemedalagana/secure-enroll-demo/tree/v1.4)에 있습니다.
 
 ---
 작성: Claude Code 보조 · 검증: 테스트와 응답 점검을 직접 실행해 확인
