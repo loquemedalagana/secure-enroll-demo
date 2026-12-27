@@ -25,7 +25,7 @@
 
 v2의 결함은 결함 태그(`v2-defect-N`)와 수정 태그(`v2-fix-N`) 한 쌍으로 확인합니다. 분류는 OWASP Top 10 2025와 CWE를 따릅니다.
 
-| # | 결함 (코드의 잘못) | 취약점 (그 결과) | 분류 | 결함 태그 | 수정 태그 | 진단 보고서 |
+| # | 결함 (원인) | 취약점 (결과) | 분류 | 결함 태그 | 수정 태그 | 진단 보고서 |
 |---|---|---|---|---|---|---|
 | 1 | 컨트롤러에 `@UseGuards`를 붙이지 않음 | 인증 없이 전체 신청 목록을 조회할 수 있음. 인증 누락 | A07 / CWE-306 | [`v2-defect-1`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-defect-1) | [`v2-fix-1`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-fix-1) | [결함 1](docs/diagnosis/defect-1.md) |
 | 2 | 경로의 앞부분만 비교하는 공개 조건 | 인증 없이 수강생 명단을 조회할 수 있음. 인증 누락 | A07 / CWE-306 | [`v2-defect-2`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-defect-2) | [`v2-fix-2`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-fix-2) | [결함 2](docs/diagnosis/defect-2.md) |
