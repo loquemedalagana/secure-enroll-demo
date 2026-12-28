@@ -1,0 +1,4 @@
+# 빌드 결과물은 커밋하지 않는다. portfolio.html 은 build.sh 로 다시 만든다
+04_build/build/
+04_build/*.zip
+04_build/*.pdf
