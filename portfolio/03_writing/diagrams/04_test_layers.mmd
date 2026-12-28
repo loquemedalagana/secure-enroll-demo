@@ -1,0 +1,31 @@
+%%{init: {"flowchart": {"wrappingWidth": 340}}}%%
+%% 그림 15 — 4.1 테스트가 띄우는 것과 요청을 보내는 곳
+%% 실선 = 테스트가 호출하거나 HTTP 요청을 보내는 곳과, 서버가 요청을 처리하면서 보내는 요청
+%% 점선 = CI가 실행하지 않고 로컬 브라우저에서 한 확인
+%% 파란 상자 = 테스트가 확인하는 API의 빌드 결과물(함수, 서버)
+%% 건수는 커밋 2bed67a 의 테스트 파일에서 셌다: policy 40 + token 11 = 51, 나머지 API 테스트 파일 10개 = 124, 웹 테스트 파일 6개 = 37
+%% 상자에는 쉬운 말을 쓴다. 테스트 파일의 이름과 행 번호는 본문(4.1 표)에 둔다
+flowchart LR
+  T1["함수를 직접 호출하는 테스트
+API 테스트 파일 2개 · 51건"]:::step
+  T2["API에 HTTP 요청을 보내는 테스트
+API 테스트 파일 10개 · 124건"]:::step
+  T3["Next.js 서버에 HTTP 요청을 보내는 테스트
+웹 테스트 파일 6개 · 37건"]:::step
+  T4["로컬 브라우저에서 한 확인
+CI는 브라우저를 실행하지 않음"]:::local
+  F["빌드한 함수
+can() · verifyToken()"]:::core
+  W["빌드한 Next.js 서버"]:::step
+  A["빌드한 API
+인증 Guard · 인가 Guard · 핸들러"]:::core
+  D[("PostgreSQL")]:::step
+  T1 --> F
+  T2 --> A
+  T3 --> W
+  T4 -.-> W
+  W --> A
+  A --> D
+  classDef step fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef core fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef local fill:#FFFFFF,stroke:#888780,color:#2C2C2A,stroke-dasharray:5 5

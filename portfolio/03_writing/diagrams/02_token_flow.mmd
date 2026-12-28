@@ -1,0 +1,26 @@
+%%{init: {"themeVariables": {"noteBkgColor": "#E6F1FB", "noteBorderColor": "#185FA5", "noteTextColor": "#042C53"}, "sequence": {"mirrorActors": false}}}%%
+%% 그림 4 — 2.4 로그인과 로그인한 뒤의 요청에서 브라우저, Next.js 서버, API, PostgreSQL이 주고받는 값
+%% 실선 = 요청, 점선 = 응답, 파란 상자 = 구간의 이름(넓은 상자)과 API가 요청을 보내지 않고 하는 확인(API 위의 상자)
+%% Next.js 서버가 로그인 응답을 보내기 전에 API에 보내는 GET /auth/me 와, 상태를 변경하는 요청에서 하는 확인(Origin, Content-Type, CSRF token)은 그리지 않았다
+%% 화살표에는 주고받는 값을 쉬운 말로 적는다. 코드의 이름과 행 번호는 본문(2.4)에 둔다
+%% 상자의 색은 mermaid.json 을 그대로 두고 이 파일에서만 다른 그림의 파란색으로 맞췄다
+sequenceDiagram
+  autonumber
+  participant B as 브라우저
+  participant W as Next.js 서버
+  participant A as API
+  participant D as PostgreSQL
+  Note over B,D: 로그인
+  B->>W: 아이디와 비밀번호
+  W->>A: 아이디와 비밀번호를 직접 확인하지 않고 전달
+  A->>D: 비밀번호 해시 조회<br/>refresh token과 CSRF token의 해시 저장
+  A-->>W: access token, refresh token, CSRF token
+  W-->>B: 쿠키 세 개 설정 (HttpOnly)
+  Note over B,D: 로그인한 뒤의 요청
+  B->>W: 쿠키를 넣은 요청
+  W->>A: access token을 Authorization 헤더에 넣어 전달
+  Note over A: 서명과 만료 확인<br/>서명 키는 API에만 있음
+  A->>D: 사용자의 역할 조회
+  Note over A: 권한 판단
+  A-->>W: 응답
+  W-->>B: 응답

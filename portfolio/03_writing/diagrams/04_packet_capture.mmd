@@ -1,0 +1,31 @@
+%%{init: {"flowchart": {"wrappingWidth": 340}, "themeCSS": ".edgeLabel rect{opacity:1;}"}}%%
+%% 그림 16 — 4.5 패킷 캡처 스크립트(.github/scripts/packet-capture.mjs)가 띄우는 컨테이너와 패킷을 캡처하는 구간
+%% 실선 = 패킷을 캡처하는 구간(구간 2, 구간 3), 점선 화살표 = 캡처하지 않는 구간(구간 1)
+%% 파란 상자 = tcpdump 를 실행하는 nicolaka/netshoot 컨테이너. 점선으로 이은 컨테이너의 포트를 캡처한다
+%% 화살표의 글자 위로 선이 비치지 않도록 글자 배경(.edgeLabel rect)의 opacity 만 이 파일에서 1로 지정했다
+%% 상자에는 쉬운 말을 쓴다. 스크립트의 행 번호와 기대한 결과는 본문(4.5 표)에 둔다
+flowchart LR
+  B["패킷 캡처 스크립트
+브라우저의 역할로 요청"]:::step
+  subgraph net["패킷 캡처 스크립트가 만든 도커 네트워크"]
+    direction LR
+    W["Next.js 서버
+컨테이너"]:::step
+    A["API
+컨테이너"]:::step
+    D[("PostgreSQL
+컨테이너")]:::step
+    C2["tcpdump
+API 컨테이너의
+tcp port 4000을 캡처"]:::core
+    C3["tcpdump
+DB 컨테이너의
+tcp port 5432를 캡처"]:::core
+  end
+  B -. "구간 1 · 캡처하지 않음" .-> W
+  W -- "구간 2" --> A
+  A -- "구간 3" --> D
+  A -.- C2
+  D -.- C3
+  classDef step fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef core fill:#E6F1FB,stroke:#185FA5,color:#042C53

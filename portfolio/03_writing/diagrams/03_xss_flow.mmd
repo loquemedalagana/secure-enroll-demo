@@ -1,0 +1,24 @@
+%%{init: {"themeVariables": {"noteBkgColor": "#E6F1FB", "noteBorderColor": "#185FA5", "noteTextColor": "#042C53"}, "sequence": {"mirrorActors": false}}}%%
+%% 그림 10 — 3.5 학생이 신청 메모에 삽입한 스크립트가 저장되고 강사의 브라우저에 전달되는 순서와, Next.js 서버가 메모를 sanitize하는 위치
+%% 실선 = 요청, 점선 = 응답, 파란 상자 = 결함이 있는 코드와 조치한 뒤의 코드에서 달라지는 단계
+%% 결함이 있는 코드 = 결함 태그 v2-defect-7, 조치한 뒤 = 수정 태그 v2-fix-7
+%% 강사가 Next.js 서버에 로그인하는 요청과, API가 수강생 명단 요청의 권한을 판단하는 단계는 그리지 않았다
+%% 화살표에는 주고받는 값을 쉬운 말로 적는다. 코드의 이름과 행 번호는 본문(3.5)에 둔다
+%% 상자의 색은 mermaid.json 을 그대로 두고 이 파일에서만 다른 그림의 파란색으로 맞췄다
+sequenceDiagram
+  autonumber
+  participant S as 공격자(학생)
+  participant A as API
+  participant D as PostgreSQL
+  participant W as Next.js 서버
+  participant B as 강사의 브라우저
+  S->>A: 신청 요청<br/>메모에 스크립트를 삽입한 HTML
+  A->>D: 메모를 받은 그대로 저장
+  A-->>S: 201
+  B->>W: 강사가 수강생 명단 화면을 요청
+  W->>A: 수강생 명단 요청
+  A->>D: 신청과 메모 조회
+  A-->>W: 신청과 메모
+  Note over W: 결함이 있는 코드: 메모를 그대로 HTML에 넣음<br/>조치한 뒤: 허용 목록으로 sanitize한 뒤에 HTML에 넣음
+  W-->>B: 수강생 명단 화면의 HTML
+  Note over B: 결함이 있는 코드: 공격자가 삽입한 스크립트가 실행됨<br/>조치한 뒤: 메모의 굵은 글자만 보임

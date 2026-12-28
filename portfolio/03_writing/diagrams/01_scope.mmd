@@ -1,0 +1,42 @@
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+%% 그림 1 — 1.3 위협 시나리오 S1~S4가 요청 흐름의 어느 단계에 해당하는지
+%% 실선 = 요청이 지나는 흐름(Next.js 서버 → API의 인증 Guard → 인가 Guard → 핸들러 → DB)과 API가 서버 로그에 기록하는 것, 빨간 점선 = 위협 시나리오의 요청이 들어오는 단계
+%% 서버 로그는 핸들러가 아니라 API(main.ts 의 requestLog)가 기록하므로 화살표를 API 상자에서 시작한다
+%% 상자에는 그 단계가 하는 일을 적는다. 코드의 이름과 결함 번호는 본문(1.3 표)에 둔다
+%% 줄은 직접 끊는다. mermaid.json 은 그대로 두고, 낱말 가운데가 잘리지 않게 wrappingWidth 만 이 파일에서 넓혔다
+flowchart LR
+  S3["S3 피해자의 브라우저
+공격자가 만든 사이트
+공격자가 삽입한 스크립트"]:::risk
+  W["Next.js 서버
+요청 확인
+화면 출력"]:::step
+  S1["S1 인증받지 않은 공격자
+API에 직접 요청"]:::risk
+  S2["S2 로그인한 사용자
+권한이 없는 요청"]:::risk
+  subgraph api["API"]
+    G1["인증 Guard
+access token 확인"]:::core
+    G2["인가 Guard
+권한 확인 · can()"]:::core
+    H["핸들러
+쿼리 실행"]:::step
+  end
+  DB[("PostgreSQL")]:::step
+  LOG["서버 로그"]:::step
+  S4["S4 서버 로그를
+읽은 사람"]:::risk
+  S3 -.-> W
+  W --> G1
+  S1 -.-> G1
+  G1 --> G2
+  S2 -.-> G2
+  G2 --> H
+  H --> DB
+  api --> LOG
+  S4 -.-> LOG
+  classDef step fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef core fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef risk fill:#FCEBEB,stroke:#A32D2D,color:#501313,stroke-dasharray:5 5
+  linkStyle 0,2,4,8 stroke:#A32D2D,stroke-width:2px

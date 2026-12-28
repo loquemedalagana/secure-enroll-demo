@@ -1,0 +1,43 @@
+%%{init: {"flowchart": {"wrappingWidth": 320}, "themeCSS": ".edgeLabel rect{opacity:1;}"}}%%
+%% 그림 5 — 2.5 API가 POST /auth/refresh 로 받은 refresh token의 상태에 따라 하는 일과 응답
+%% 화살표의 글자 위로 선이 비치지 않도록 글자 배경(.edgeLabel rect)의 opacity 만 이 파일에서 1로 지정했다
+%% 파란 상자 = API가 하는 확인, 초록 상자 = 교체하고 200으로 응답, 빨간 상자 = 401로 응답
+%% 같은 refresh token이 포함된 요청 두 개가 동시에 온 경우(UPDATE 의 count 가 0인 요청)는 그리지 않았다. 본문(2.5)에 적는다
+%% 상자에는 쉬운 말을 쓴다. 코드의 이름과 행 번호는 본문에 둔다
+flowchart TD
+  R(["POST /auth/refresh 요청
+refresh token 한 개 포함"]):::step
+  Q1["DB에 이 refresh token의
+해시가 있는가"]:::core
+  Q2["이미 폐기된
+refresh token인가"]:::core
+  Q3["교체한 지 30초 안에
+다시 온 refresh token인가"]:::core
+  Q4["만료된
+refresh token인가"]:::core
+  OK["이 refresh token을 폐기하고
+새 access token과
+새 refresh token을 발급
+200으로 응답"]:::ok
+  D1["401로 응답"]:::deny
+  D2["어떤 refresh token도
+폐기하지 않음
+401로 응답"]:::deny
+  D3["같은 로그인에서 발급한
+refresh token 가운데
+폐기되지 않은 것을 모두 폐기
+401로 응답"]:::deny
+  D4["401로 응답"]:::deny
+  R --> Q1
+  Q1 -- "아니오" --> D1
+  Q1 -- "예" --> Q2
+  Q2 -- "예" --> Q3
+  Q2 -- "아니오" --> Q4
+  Q3 -- "예" --> D2
+  Q3 -- "아니오" --> D3
+  Q4 -- "예" --> D4
+  Q4 -- "아니오" --> OK
+  classDef step fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef core fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef deny fill:#FCEBEB,stroke:#A32D2D,color:#501313

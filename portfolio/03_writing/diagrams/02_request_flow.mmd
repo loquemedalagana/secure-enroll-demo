@@ -1,0 +1,43 @@
+%%{init: {"flowchart": {"wrappingWidth": 320}, "themeCSS": ".edgeLabel rect{opacity:1;}"}}%%
+%% 그림 2 — 2.2 API가 요청 하나를 처리하는 순서
+%% 화살표의 글자 위로 선이 비치지 않도록 글자 배경(.edgeLabel rect)의 opacity 만 이 파일에서 1로 지정했다
+%% 파란 상자 = 인증 Guard와 인가 Guard가 하는 확인, 빨간 상자 = 핸들러를 실행하지 않고 보내는 거부 응답, 초록 상자 = 핸들러 실행
+%% 공개 경로인지는 인증 Guard와 인가 Guard가 각각 확인한다(is-public.ts). 그림에서는 한 번만 그렸고 본문의 표에 적는다
+%% 상자에는 그 단계가 하는 일을 적는다. 코드의 이름과 행 번호는 본문(2.2 표)에 둔다
+%% 줄은 직접 끊는다. mermaid.json 은 그대로 두고 wrappingWidth 만 이 파일에서 넓혔다
+flowchart TD
+  R(["요청"]):::step
+  P["인증 Guard · 인가 Guard
+공개 경로로 적어 둔
+핸들러인가"]:::core
+  A["인증 Guard
+access token이 유효한가
+서명 · 만료 · 사용자"]:::core
+  Z["인가 Guard
+핸들러에 허용할 행위가
+적혀 있는가"]:::core
+  O["인가 Guard
+대상이 있는 행위이면
+신청이나 강의를 DB에서 조회"]:::core
+  C["인가 Guard
+권한 판단 · can()"]:::core
+  H["핸들러 실행"]:::ok
+  E401["401로 응답"]:::deny
+  E403a["403으로 응답"]:::deny
+  E404["404로 응답"]:::deny
+  E403b["403으로 응답"]:::deny
+  R --> P
+  P -- "아니오" --> A
+  P -- "예" --> H
+  A -- "예" --> Z
+  A -- "아니오" --> E401
+  Z -- "예" --> O
+  Z -- "아니오" --> E403a
+  O --> C
+  O -- "DB에 없음" --> E404
+  C -- "허용" --> H
+  C -- "거부" --> E403b
+  classDef step fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef core fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef deny fill:#FCEBEB,stroke:#A32D2D,color:#501313

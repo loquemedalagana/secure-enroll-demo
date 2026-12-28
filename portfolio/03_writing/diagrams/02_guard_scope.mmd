@@ -1,0 +1,38 @@
+%%{init: {"flowchart": {"wrappingWidth": 320}}}%%
+%% 그림 3 — 2.2 Guard를 컨트롤러마다 붙이는 방식과 전역으로 등록하는 방식의 비교
+%% 위 = 결함 태그 v2-defect-1 의 코드(신청 컨트롤러에만 @UseGuards), 아래 = 수정 태그 v2-fix-1 의 코드(APP_GUARD 로 등록)
+%% 빨간 화살표와 빨간 상자 = Guard를 지나지 않고 핸들러에 전달되는 요청과 그 컨트롤러
+%% 상자에는 쉬운 말을 쓴다. 태그와 코드의 이름은 본문과 캡션에 둔다
+%% mermaid 는 서로 이어지지 않은 subgraph 를 적은 순서의 반대로 놓는다. 그래서 아래에 놓을 방식(전역 등록)을 먼저 적었다
+flowchart LR
+  subgraph after["Guard를 전역으로 등록하는 방식"]
+    direction LR
+    R2(["요청"]):::step
+    G2["인증 Guard
+인가 Guard
+모든 경로에 적용"]:::core
+    C3["신청 컨트롤러"]:::step
+    C4["관리자 컨트롤러"]:::step
+    C5["새로 추가한 컨트롤러"]:::step
+    R2 --> G2
+    G2 --> C3
+    G2 --> C4
+    G2 --> C5
+  end
+  subgraph before["컨트롤러마다 Guard를 붙이는 방식"]
+    direction LR
+    R1(["요청"]):::step
+    G1["인증 Guard
+인가 Guard"]:::core
+    C1["신청 컨트롤러
+Guard를 붙임"]:::step
+    C2["관리자 컨트롤러
+Guard를 붙이지 않음"]:::risk
+    R1 --> G1
+    G1 --> C1
+    R1 --> C2
+  end
+  classDef step fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef core fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef risk fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  linkStyle 6 stroke:#A32D2D,stroke-width:2px
