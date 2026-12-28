@@ -1,5 +1,4 @@
 // 요청 로그 테스트
-// API를 띄우고 HTTP 요청을 보낸다(앱 계층, L7). DB는 실제 PostgreSQL을 쓴다.
 // API가 서버 로그에 JSON 형식으로 기록한 줄을 읽어, 요청 하나에 한 줄이고 그 줄에 정해진 필드만 있는지 확인한다.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -40,7 +39,7 @@ async function logOf(path, who) {
   return { status: res.status, added: [] };
 }
 
-test('요청 로그: API는 요청 하나에 한 줄을 기록하고, 그 줄에는 정해진 필드만 있음', async () => {
+test('요청 로그: 요청당 JSON 1줄, 허용 필드만 기록', async () => {
   const { status, added } = await logOf('/auth/me', 'student1');
   assert.equal(status, 200);
   assert.equal(added.length, 1);
@@ -55,14 +54,14 @@ test('요청 로그: API는 요청 하나에 한 줄을 기록하고, 그 줄에
   assert.ok(!Number.isNaN(Date.parse(line.time)));
 });
 
-test('요청 로그: API는 쿼리 문자열을 서버 로그에 기록하지 않음', async () => {
+test('요청 로그: 쿼리 문자열 미기록', async () => {
   const { added } = await logOf('/courses?q=value-for-log-check');
   assert.equal(added.length, 1);
   assert.equal(added[0].path, '/courses');
   assert.ok(!server.output().includes('value-for-log-check'));
 });
 
-test('요청 로그: API는 거부한 인가 판단을 행위와 함께 기록함 (학생의 수강생 명단 요청, 403)', async () => {
+test('요청 로그: 거부된 인가(403)에 action·allowed=false 기록', async () => {
   const { status, added } = await logOf('/courses/c1/enrollments', 'student1');
   assert.equal(status, 403);
   assert.deepEqual(
@@ -71,7 +70,7 @@ test('요청 로그: API는 거부한 인가 판단을 행위와 함께 기록�
   );
 });
 
-test('요청 로그: API는 허용한 인가 판단도 행위와 함께 기록함 (관리자의 전체 신청 목록 요청, 200)', async () => {
+test('요청 로그: 허용된 인가(200)에 action·allowed=true 기록', async () => {
   const { status, added } = await logOf('/admin/enrollments', 'admin1');
   assert.equal(status, 200);
   assert.deepEqual(
@@ -80,7 +79,7 @@ test('요청 로그: API는 허용한 인가 판단도 행위와 함께 기록�
   );
 });
 
-test('요청 로그: 인가 Guard가 can()을 호출하지 않은 요청에는 uid, action, allowed가 없음 (공개 경로, 401)', async () => {
+test('요청 로그: can() 미호출 요청(공개·401)에는 uid·action·allowed 미포함', async () => {
   for (const [path, expected] of [['/courses', 200], ['/auth/me', 401]]) {
     const { status, added } = await logOf(path);
     assert.equal(status, expected, path);
@@ -89,7 +88,7 @@ test('요청 로그: 인가 Guard가 can()을 호출하지 않은 요청에는 u
   }
 });
 
-test('요청 로그: API는 CSRF token 확인 요청을 행위 csrf:verify와 함께 기록하고, CSRF token의 값은 기록하지 않음 (학생, 204)', async () => {
+test('요청 로그: /auth/verify-csrf에 csrf:verify 기록, 토큰 값 미노출', async () => {
   const login = await fetch(`${server.base}/auth/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

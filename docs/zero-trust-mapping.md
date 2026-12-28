@@ -1,10 +1,8 @@
 # 제로 트러스트 매핑: PDP/PEP로 읽는 접근통제 구조
 
-> 이 문서는 `fixed` 브랜치의 접근통제 구조를 NIST SP 800-207의 논리 구성요소에 대응시킨 **설계 해설**입니다. 해당하는 것과 해당하지 않는 것을 구분해 적었습니다.
+> v1 `fixed` 브랜치의 접근통제 구조를 NIST SP 800-207 논리 구성요소에 대응시킨 설계 해설입니다. (`fixed` 브랜치의 경로는 아래 표에서 `apps/web/`을 뺀 경로이며, `apps/web/lib/policy.ts`·`data.ts`는 `main` 커밋 [`faebbef`](https://github.com/loquemedalagana/secure-enroll-demo/commit/faebbef)에서 삭제되었습니다.)
 >
-> 이 문서의 파일 경로에서 `apps/web/`을 뺀 경로가 `fixed` 브랜치의 경로입니다(예: [`lib/policy.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/policy.ts)). `apps/web/lib/policy.ts`와 `apps/web/lib/data.ts`는 `main`에서 커밋 [`faebbef`](https://github.com/loquemedalagana/secure-enroll-demo/commit/faebbef)로 삭제했습니다.
->
-> v2에서는 시행 지점(PEP)과 판단(PE)이 API에 있습니다. 시행 지점(PEP)은 인증 Guard([`apps/api/src/auth/auth.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/auth/auth.guard.ts))와 인가 Guard([`apps/api/src/authz/authz.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/authz/authz.guard.ts))입니다. 판단(PE)은 [`apps/api/src/authz/policy.ts` 25행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/authz/policy.ts#L25)의 `can()`입니다.
+> v2에서는 PEP(인증·인가 Guard: [`auth.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/auth/auth.guard.ts), [`authz.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/authz/authz.guard.ts))와 PE([`policy.ts` 25행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-4/apps/api/src/authz/policy.ts#L25) `can()`)가 모두 API로 이동했습니다.
 
 ## 1. 요청 처리 흐름
 
@@ -32,138 +30,109 @@ flowchart TD
   class req neutral
 ```
 
-- 회색 상자는 클라이언트가 보낸 요청을 나타냅니다.
-- 파란색 상자는 요청을 처리하는 단계를 나타냅니다.
-- 빨간색 상자는 네트워크 정책이 허용되지 않은 출발지의 요청을 차단한 결과를 나타냅니다.
-- 주황색 상자는 앱이 요청을 거부한 응답을 나타냅니다.
-- 초록색 상자는 앱이 요청을 허용한 응답을 나타냅니다.
-
-맨 위의 네트워크 정책 단계는 `k8s/` 구성으로 클러스터에 배포했을 때만 있습니다(5절). `npm run dev`로 실행하면 미들웨어부터 시작합니다.
-
-"결정은 한 곳, 시행은 여러 곳"입니다. 판단 규칙은 `can()` 한 함수에만 있고, 라우트와 페이지는 그 결과를 따르기만 합니다.
-
-거부 방식은 진입점마다 다릅니다. API 라우트는 HTTP 상태 코드(401/403)로 거부합니다. 페이지는 비로그인이면 `/login`으로 리다이렉트하고(307), 권한이 없으면 "403 접근 권한 없음" 안내 화면을 보여줍니다. 이 안내 화면의 HTTP 상태 코드는 200입니다. 데이터는 노출되지 않지만, 상태 코드로 거부를 판단하는 도구에는 성공으로 보입니다.
+- 최상단 네트워크 정책 단계는 `k8s/` 클러스터 구성에서만 동작합니다(`npm run dev`는 미들웨어부터 시작).
+- **"결정은 한 곳, 시행은 여러 곳"**: 판단 규칙은 `can()` 한 함수에 모으고, 각 라우트와 페이지는 그 결과만 시행합니다.
+- API 라우트는 401/403 상태 코드로 거부합니다. 페이지는 비로그인 시 `/login`으로 리다이렉트(307)하고, 권한이 없으면 "403 접근 권한 없음" 안내 화면을 HTTP 200으로 보여줍니다(데이터 미노출, 단 상태 코드 기반 도구에는 성공으로 보임).
 
 ## 2. 구성요소 대응
 
 | 800-207 | 이 데모에서 | 위치 | 대응의 한계 |
 |---|---|---|---|
-| **PE** (접근 허용 여부 결정) | [`can()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/policy.ts#L9-L24)은 역할(RBAC)과 객체 속성인 소유자·담당 강사(ABAC)를 비교해, 허용 규칙에 해당하는 요청만 허용하고 그 밖의 요청은 거부합니다(기본 거부) | `apps/web/lib/policy.ts` | `can()`은 신뢰 점수나 위협 정보 없이 주체의 `uid`와 `role`, 행위, 객체 속성인 `ownerId`와 `instructorId`만으로 판단합니다 |
-| **PA** (세션 토큰 발급, 경로 설정·종료) | PA에 가장 가까운 것은 Next.js 서버의 `POST /api/login`입니다. Next.js 서버는 로그인 요청에 응답할 때 토큰이 포함된 쿠키(`session`)를 설정합니다. 토큰은 [`createSession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/session.ts#L35)이 HMAC으로 서명한 값입니다 | `apps/web/app/api/login/route.ts`, `apps/web/lib/session.ts` | Next.js 서버는 토큰을 발급하기만 합니다. 로그아웃 기능, 만료(발급 1시간 뒤) 전에 토큰을 폐기하는 기능, 세션 중에 권한을 다시 평가하는 기능은 두지 않았습니다(4절) |
-| **PEP** (결정의 시행) | 핸들러와 서버 컴포넌트는 [`getSession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/auth.ts#L5-L7)으로 세션을 직접 다시 검증하고 `can()`을 호출합니다. API는 세션이 없는 요청에 401로, `can()`이 `false`를 반환한 요청에 403으로 응답합니다. 페이지는 세션이 없으면 `/login`으로 리다이렉트합니다. `can()`이 `false`를 반환하면 페이지는 안내 화면을 보여 줍니다. 미들웨어([`middleware.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/middleware.ts))는 `can()`을 호출하지 않고 세션이 있는지만 확인합니다 | `apps/web/app/api/**`, `apps/web/app/admin`, `apps/web/app/enrollments`, `apps/web/middleware.ts` | 시행 지점은 모두 Next.js 서버의 프로세스 안에 있습니다. 네트워크 계층의 시행 지점은 `k8s/` 구성으로 클러스터에 배포했을 때만 있습니다(5절) |
-| 판단 입력(data sources) | `can()`은 토큰의 페이로드에 포함된 `uid`와 `role`, 리소스 속성인 `ownerId`와 `instructorId`로 판단합니다 | `apps/web/lib/session.ts`, `apps/web/lib/data.ts` | `can()`은 리소스 속성을 직접 조회하지 않습니다. 핸들러와 서버 컴포넌트가 채워 전달한 값이 잘못되면 `can()`도 잘못된 결과를 반환합니다(4절) |
+| **PE** (접근 허용 결정) | [`can()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/policy.ts#L9-L24)이 역할(RBAC)과 객체 속성(소유자·담당 강사, ABAC)을 비교해 명시된 규칙만 허용(기본 거부) | `apps/web/lib/policy.ts` | 신뢰 점수·위협 정보 없이 `uid`, `role`, 행위, `ownerId`, `instructorId`만 사용 |
+| **PA** (세션 발급·종료) | `POST /api/login`이 [`createSession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/session.ts#L35)으로 HMAC 서명 쿠키(`session`) 발급 | `apps/web/app/api/login/route.ts`, `apps/web/lib/session.ts` | 발급만 지원. 로그아웃·조기 폐기·세션 중 재평가 없음(4절) |
+| **PEP** (결정 시행) | 핸들러·서버 컴포넌트가 [`getSession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/auth.ts#L5-L7)으로 세션 재검증 후 `can()` 호출. 미들웨어([`middleware.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/middleware.ts))는 세션 존재 여부만 보조 확인 | `apps/web/app/api/**`, `apps/web/app/admin`, `apps/web/app/enrollments`, `apps/web/middleware.ts` | 앱 프로세스 내부 시행. 네트워크 PEP는 `k8s/` 구성에만 존재(5절) |
+| 판단 입력 (data sources) | 토큰 페이로드의 `uid`·`role`과 리소스 속성 `ownerId`·`instructorId` | `apps/web/lib/session.ts`, `apps/web/lib/data.ts` | `can()`이 속성을 직접 조회하지 않으므로 호출 측이 잘못된 값을 넘기면 오판 가능(4절) |
 
-참고: 800-207 원문의 논리 구성요소는 PE·PA·PEP 셋이고, 판단 입력은 "데이터 소스"로 부릅니다. PIP는 XACML 쪽 명칭이라 위 표에서는 풀어 썼습니다. 800-207의 3절은 PE와 PA를 묶어 PDP라고 부릅니다. 이 문서의 제목과 5절은 `can()`을 PDP라고 적는데, `can()`은 PDP 가운데 PE에 해당합니다.
+*참고: 800-207은 PE와 PA를 묶어 PDP라고 부르며, 이 데모의 `can()`은 그중 PE에 해당합니다.*
 
 ### 판단 입력: RBAC와 ABAC 속성
-
-`can()`은 역할(RBAC)과 속성(ABAC)을 함께 씁니다.
 
 **RBAC 구성요소**
 
 | 구성요소 | 의미 | 이 데모에서 | 위치 |
 |---|---|---|---|
-| 사용자 | 시스템을 쓰는 주체 | 더미 계정(student1, instructor1, admin1 등) | `apps/web/lib/data.ts`의 `users` |
-| 역할 | 직무 단위의 권한 묶음 | `student`, `instructor`, `admin` | `apps/web/lib/session.ts`의 `Role` |
+| 사용자 | 시스템을 쓰는 주체 | 더미 계정(`student1`, `instructor1`, `admin1` 등) | `apps/web/lib/data.ts`의 `users` |
+| 역할 | 직무 단위 권한 묶음 | `student`, `instructor`, `admin` | `apps/web/lib/session.ts`의 `Role` |
 | 허가 | 자원에 대한 행위 | `admin:read`, `enrollment:read` | `apps/web/lib/policy.ts`의 `Action` |
-| 사용자–역할 할당 | 사용자에게 역할 부여 | 계정의 `role` 필드(정적) | `apps/web/lib/data.ts`의 `users` |
-| 역할–허가 할당 | 역할에 허가 부여 | `can()` 안의 분기. 별도 매핑 테이블은 없음 | `apps/web/lib/policy.ts`의 `can()` |
+| 사용자–역할 할당 | 사용자에게 역할 부여 | 계정의 정적 `role` 필드 | `apps/web/lib/data.ts`의 `users` |
+| 역할–허가 할당 | 역할에 허가 부여 | `can()` 내부 분기(별도 매핑 테이블 없음) | `apps/web/lib/policy.ts`의 `can()` |
 
-**ABAC 속성**
+**ABAC 속성 (NIST SP 800-162 분류)**
 
-속성 분류는 NIST SP 800-162의 주체·객체·환경 세 가지를 따랐습니다.
-
-| 속성 | 의미 | 이 데모에서 | 어디서 오나 |
+| 속성 | 의미 | 이 데모에서 | 출처 |
 |---|---|---|---|
-| 주체 | 요청하는 능동적 존재(사용자, 프로세스) | `uid`, `role` | [`verifySession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/session.ts#L42-L55)은 `session` 쿠키에 포함된 토큰의 서명(47행)과 만료(50행)를 확인한 뒤에 `uid`, `role`, `exp`가 포함된 페이로드를 반환합니다 |
-| 객체 | 접근 대상이 되는 수동적 존재(레코드, 파일) | 신청의 `ownerId`, 강의의 `instructorId` | 핸들러와 서버 컴포넌트는 `apps/web/lib/data.ts`의 `enrollments`와 `courses`에서 찾은 값으로 `ownerId`와 `instructorId`를 채워 `can()`에 전달합니다. `GET /api/enrollments/[id]`의 핸들러는 [14행](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/app/api/enrollments/%5Bid%5D/route.ts#L14)에서 `{ ownerId: enrollment.userId, instructorId: course.instructorId }`를 전달합니다 |
-| 환경 | 접근이 일어나는 맥락(시간, 위치, 기기) | 없음 | — |
+| 주체 | 요청 주체 | `uid`, `role` | [`verifySession()`](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/lib/session.ts#L42-L55)이 `session` 쿠키의 서명·만료를 검증한 페이로드 |
+| 객체 | 접근 대상 | 신청 `ownerId`, 강의 `instructorId` | 핸들러가 `data.ts`에서 조회해 전달([`route.ts` 14행](https://github.com/loquemedalagana/secure-enroll-demo/blob/fixed/app/api/enrollments/%5Bid%5D/route.ts#L14)) |
+| 환경 | 시간·위치·기기 맥락 | 미사용 | — |
 
-`can()`의 판단 규칙은 다음과 같습니다.
+**`can()` 판단 규칙**
 
 | 행위 | 허용 조건 | 모델 |
 |---|---|---|
-| `admin:read` | `role`이 admin | RBAC |
-| `enrollment:read` | `role`이 admin | RBAC |
-| | `role`이 student이고 `ownerId`가 본인 `uid` | RBAC + ABAC |
-| | `role`이 instructor이고 `instructorId`가 본인 `uid` | RBAC + ABAC |
-| 그 밖의 모든 경우 | 거부 | 기본 거부 |
+| `admin:read` | `role === 'admin'` | RBAC |
+| `enrollment:read` | `role === 'admin'` | RBAC |
+| | `role === 'student'` && `ownerId === uid` | RBAC + ABAC |
+| | `role === 'instructor'` && `instructorId === uid` | RBAC + ABAC |
+| 그 외 모든 경우 | 거부 | 기본 거부 |
 
-- 역할만으로는 "본인의 신청인가"를 표현할 수 없습니다. 그래서 `can()`은 객체 속성(`ownerId`, `instructorId`)을 요청한 사람의 `uid`와 비교합니다. `vulnerable`의 결함 2번(소유자 확인 누락)은 이 객체 속성 비교가 없어서 생긴 것입니다.
-- 주체 속성은 서명으로 무결성을 보장합니다(시크릿이 없으면 실패). 객체 속성(`ownerId`, `instructorId`)은 핸들러가 `can()`에 넘깁니다. 핸들러가 잘못된 값을 넘기면 `can()`도 잘못된 결과를 반환합니다(4절 참고).
-- 환경 속성은 쓰지 않습니다. 3절의 "디바이스·환경 속성: 미적용"과 같은 한계입니다. 환경 속성을 넣는다면, 예를 들어 관리자 API를 정해진 시간대나 사내망에서만 허용하는 규칙을 만들 수 있습니다(구현하지 않음).
+`vulnerable`의 결함 2(소유자 확인 누락)는 역할만 보고 객체 속성(`ownerId`, `instructorId`)을 비교하지 않아 발생한 문제입니다.
 
 ### 컨트롤 플레인과 데이터 플레인
 
-800-207은 정책을 정하고 내려보내는 **컨트롤 플레인**과, 그 결정에 따라 요청을 빠르게 통과·차단하는 **데이터 플레인**을 나눕니다. 이 데모에 대응시키면 다음과 같습니다.
-
 | 평면 | 이 데모에서 | 성격 |
 |---|---|---|
-| 컨트롤 | `can()`의 정책 규칙, 로그인과 세션 발급, 그리고 정책을 바꿀 때 거치는 리뷰·테스트·CI | 정책을 정하고 바꾸는 쪽. 드물게 일어나고 신중해야 함 |
-| 데이터 | 요청마다 하는 세션 서명·만료 검증과 `can()` 결과의 적용(API는 401/403/200, 페이지는 리다이렉트와 안내 화면) | 매 요청마다 일어남. 네트워크 호출 없이 메모리 안에서 끝나는 단순한 판정 |
+| 컨트롤 | `can()` 정책 규칙, 로그인·세션 발급, 정책 변경 시 리뷰·테스트·CI | 정책 정의·변경. 드물고 신중하게 변경 |
+| 데이터 | 요청별 세션 서명·만료 검증 및 `can()` 결과 시행 | 매 요청 실행. 네트워크 호출 없는 메모리 내 판정 |
 
-- **표준 대응과의 차이.** 800-207의 표준 대응으로는 결정을 맡는 PE·PA가 컨트롤 플레인, 시행을 맡는 PEP가 데이터 플레인입니다(PEP는 PA와 컨트롤 플레인으로 통신하고, 요청은 데이터 플레인에서 처리합니다). 이 데모에 적용하면 `can()`의 판단과 세션 발급이 컨트롤, 핸들러의 세션 재검증과 결과 적용이 데이터입니다. 위 표는 "정책을 정하는 일"과 "요청 처리"로 나눈 해석이라 요청마다 하는 `can()` 판단이 데이터 쪽처럼 보이지만, 표준으로는 컨트롤 쪽 결정입니다. 이 데모는 두 평면이 한 프로세스 안에 있어서, PE의 결정이 네트워크 통신이 아니라 함수 호출로 끝납니다.
-- **정책은 코드로 관리합니다.** 규칙을 바꾸려면 `apps/web/lib/policy.ts`를 고치고 정책 단위 테스트와 권한 매트릭스를 통과해야 합니다. 컨트롤 플레인의 변경이 리뷰와 테스트를 거치게 해서 무결성을 보장하는 대신, 정책을 바꿀 때마다 다시 배포해야 하는 비용이 있습니다.
-- **CI가 실패한 pull request는 `main`에 병합할 수 없습니다.** `main`의 ruleset이 pull request와 필수 점검 5건(`web`, `api`, `netpol`, `audit (web)`, `audit (api)`)을 요구하기 때문입니다([CI 하드닝 문서](ci-hardening.md) 2절).
-- **두 평면이 한 프로세스 안에 있습니다.** 실제 제로 트러스트에서는 정책 서비스와 시행 지점이 분리되고, 정책이 바뀌면 PA가 PEP에 새 결정을 내려보냅니다. 이 데모에는 그런 분리와 동적 배포가 없습니다. 데이터 플레인도 Edge 런타임의 미들웨어와 Node 런타임의 핸들러로 나뉘어 각자 세션을 검증합니다.
+- 800-207 표준에서는 PE·PA가 컨트롤, PEP가 데이터 플레인이지만, 이 데모는 두 평면이 단일 프로세스 안에 있어 PE 호출이 네트워크 통신 없이 함수 호출로 끝납니다.
+- 정책은 코드(`apps/web/lib/policy.ts`)로 관리하며, `main` ruleset이 필수 점검 5건(`web`, `api`, `netpol`, `audit (web)`, `audit (api)`)을 강제해 검증되지 않은 정책 변경 병합을 막습니다([`ci-hardening.md`](ci-hardening.md) 2절).
 
-## 3. 원칙별로 어디까지 되었나
+## 3. 원칙별 적용 수준
 
 | 원칙 | 상태 | 근거 |
 |---|---|---|
-| 모든 요청을 개별 검증 | 적용 | 모든 보호 진입점이 요청마다 `getSession()`과 `can()`을 호출 |
-| 기본 거부 | 적용 | `can()`은 명시한 허용 외 `false`. 알 수 없는 역할·행위도 거부(단위 테스트) |
-| 최소 권한 | 부분 | 학생은 본인의 신청, 강사는 담당 강의의 신청만. 행위 종류는 읽기 2가지뿐 |
-| 네트워크 위치로 신뢰하지 않음 | 부분 | `k8s/` 구성에서 허용된 출발지(`gateway`)에서 온 요청도 앱이 매번 세션과 권한을 다시 확인(검증 표의 401·403 줄). 다만 출발지 제한 자체는 위치 기반 통제이고, `gateway`가 요청자를 검증하지는 않음 |
-| 지속 평가·모니터링 | 미적용 | 감사 로그 없음, 세션 중 재평가 없음 |
-| 디바이스·환경 속성 | 미적용 | 시간, 위치, 기기 상태를 쓰지 않음 |
+| 모든 요청 개별 검증 | 적용 | 모든 보호 진입점이 요청마다 `getSession()`과 `can()` 호출 |
+| 기본 거부 | 적용 | `can()`은 명시된 허용 외 `false`(미정의 역할·행위 거부 단위 테스트 포함) |
+| 최소 권한 | 부분 | 학생은 본인 신청, 강사는 담당 강의 신청만 허용(행위는 읽기 2종뿐) |
+| 네트워크 위치 비신뢰 | 부분 | `k8s/`에서 허용 출발지(`gateway`) 요청도 앱이 세션·권한을 재검증. 단, 출발지 제한 자체는 위치 기반이며 `gateway`가 요청자를 검증하지는 않음 |
+| 지속 평가·모니터링 | 미적용 | 감사 로그·세션 중 재평가 없음 |
+| 디바이스·환경 속성 | 미적용 | 시간·위치·기기 상태 미사용 |
 
 ## 4. 설계 판단과 트레이드오프
 
-보안 요구와 사용성·가용성이 부딪히는 지점에서 어떻게 정했고, 무엇을 남겼는지 적습니다.
+- **미들웨어 + 핸들러 이중 검증:** 요청당 HMAC 검증 비용이 1회 늘어나지만, 미들웨어가 우회되거나 누락돼도 진입점이 자체 차단합니다. 미들웨어는 비로그인 요청을 앞단에서 빠르게 `/login`으로 보내는 UX 용도로 유지했습니다.
+- **순수 함수 `can()`:** 외부 저장소 의존이 없어 빠르고 단위 테스트가 쉽습니다. 대신 호출 측이 객체 속성을 잘못 넘길 위험이 있어 권한 매트릭스 통합 테스트로 보완합니다.
+- **서명 쿠키(유효 1시간, 서버 상태 없음):** 단순하고 확장이 쉽지만 만료 전 즉시 폐기가 불가능합니다.
+- **404와 403 순서(미해결):** `GET /api/enrollments/[id]`가 존재 여부(404)를 권한 확인(403)보다 먼저 검사해 로그인 사용자가 신청 ID 존재 여부를 구분할 수 있습니다. 디버깅 편의와 열거 방어 사이의 트레이드오프로 기록만 해 두었습니다.
+- **네트워크 정책의 무응답 폐기(`k8s/`):** 표준 NetworkPolicy는 비허용 패킷을 거절 응답 없이 드롭해 공격자의 포트·대상 탐색을 막습니다. 대신 정상 호출 오설정 시에도 시간 초과만 보이므로, 원인은 Hubble의 `POLICY_DENIED` 기록으로 확인하도록 `k8s/verify/run.mjs`에 포함했습니다.
 
-- **미들웨어와 핸들러의 이중 검증.** 비용은 요청당 HMAC 검증이 한 번 더 늘어나는 것입니다. 얻는 것은 미들웨어가 우회되거나 설정에서 누락돼도 각 진입점이 자체적으로 차단한다는 점입니다. 미들웨어를 지우지 않은 이유는 미인증 요청을 앞단에서 적은 비용으로 걸러 로그인 화면으로 보내는 사용성 때문입니다.
-- **정책 함수가 리소스 속성을 직접 조회하지 않음.** `can()`은 순수 함수라서 입력만 넣어 테스트할 수 있고 빠릅니다. 대신 핸들러가 `ownerId`에 잘못된 값을 넘기면 `can()`도 잘못된 결과를 반환합니다. 지금은 권한 매트릭스 테스트로 완화합니다. 정책이 데이터 저장소를 직접 읽게 하면 이 위험은 줄지만 결합도와 테스트 비용이 늘어납니다.
-- **서명 쿠키, 유효 1시간, 서버 저장 없음.** 서버 상태가 없어서 단순하고 확장하기 쉽습니다. 대신 만료 전에 세션을 즉시 폐기할 수 없습니다. 폐기가 필요하면 서버 측 세션 저장소나 짧은 만료와 갱신 구조가 필요하고, 그만큼 가용성 의존이 늘어납니다.
-- **404와 403의 순서(미해결).** `apps/web/app/api/enrollments/[id]/route.ts`는 존재 여부를 먼저 확인해 404를 반환하고 그다음 `can()`을 호출합니다. 그래서 로그인한 사용자는 응답이 404인지 403인지로 신청 ID가 존재하는지 알 수 있습니다. 신청이 존재하지 않을 때와 권한이 없을 때 같은 상태 코드로 응답하면 로그인한 사용자가 신청 ID를 열거할 수 없습니다. 대신 오류의 원인을 파악하기 어려워집니다. 이 데모는 현재 코드를 바꾸지 않고 판단 사항으로 기록해 둡니다.
-- **네트워크 정책은 차단할 때 응답 없이 패킷을 폐기합니다(`k8s/` 구성).** 표준 NetworkPolicy는 허용 규칙만 쓸 수 있어서, 허용되지 않은 패킷은 거절 응답 없이 폐기되고 보낸 쪽에는 시간 초과로 보입니다. 얻는 것은 허용되지 않은 출발지가 대상의 존재나 열린 포트를 응답으로 알아낼 수 없다는 점입니다. 비용은 두 가지입니다. 설정 실수로 차단된 정상 호출도 오류 메시지 없이 시간 초과만 보게 되어 호출하는 쪽에서는 장애와 정책 차단을 구분할 수 없고, 거절은 즉시 오지만 시간 초과는 기다려야 합니다. 그래서 원인은 운영하는 쪽이 차단 기록으로 확인하도록 했습니다. 검증 스크립트(`k8s/verify/run.mjs`)도 같은 이유로 Hubble의 정책 거부 기록과 차단 방향까지 확인합니다. 허용된 출발지(`gateway`)에서 온 요청에는 앱이 401·403으로 응답해 거부한 이유를 알려 줍니다. 차단 기록을 수집해 알림과 연동하는 일은 하지 않았습니다.
+## 5. 범위 밖 및 확장 방향
 
-## 5. 이 데모가 하지 않는 것, 확장한다면
-
-**범위 밖(구현하지 않음):** 디바이스 상태 검증, 지속 신뢰 평가, 세션 폐기, 감사 로그, 서비스 간 마이크로세그멘테이션, mTLS, 분리된 정책 서비스. 데이터는 인메모리이고 세션은 단순 쿠키입니다. 이 데모의 중심은 애플리케이션 계층의 접근통제입니다. 네트워크 계층은 로컬 클러스터에서 앱 하나의 Ingress와 Egress를 제한하는 데까지만 구현했고(아래 "구현한 부분"), 클라우드 인프라 계층의 통제는 포함하지 않습니다.
-
-### 확장 방향 (설계안. 구현한 부분은 표 아래에 따로 적음)
+**범위 밖(미구현):** 디바이스 상태 검증, 지속 신뢰 평가, 세션 폐기, 감사 로그, 서비스 간 마이크로세그멘테이션, mTLS, 분리된 정책 서비스, 클라우드 인프라 통제.
 
 | 계층 | 이 데모 | 확장한다면 | 새로 생기는 판단 |
 |---|---|---|---|
-| PEP 위치 | 앱 내부(핸들러, 미들웨어) | ALB OIDC 인증, API 게이트웨이, ZTNA 프록시로 앞단 이동. 앱의 `can()`은 앞단이 우회될 때를 대비한 두 번째 방어선으로 유지 | 앞단 PEP를 거치지 않는 요청(직접 접근, 내부 호출)을 어떻게 차단할지 |
-| PDP 위치 | 앱 내 순수 함수 `can()` | 별도 정책 서비스로 분리, 정책을 코드와 분리해 관리 | 정책 서비스 장애 시 fail-closed(거부)와 fail-open(허용) 중 무엇인지, 가용성 의존. 지금은 객체 속성을 호출 측이 채우므로(4절) 속성 조회를 누가 할지 다시 설계해야 함 |
-| 서비스 간 통제(East-West) | 단일 앱이라 서비스 간 통신은 없음. 앱 하나의 Ingress와 Egress만 NetworkPolicy로 제한(`k8s/`) | 서비스 간 mTLS, Kubernetes NetworkPolicy, 마이크로 세그멘테이션으로 필요한 통신만 허용 | 트래픽을 관측하지 않고 차단하면 장애가 나므로, 관측한 뒤에 단계적으로 적용해야 함 |
-| 환경 속성 | 미사용 | 디바이스 상태, 접속 위치, 시간대를 PDP 입력으로 추가 | 속성 수집 에이전트 부담, 오탐 시 사용성 저하 |
-| 지속 평가·감사 | 없음 | 인가 결정 로그(허용·거부), 세션 중 재평가, 세션 폐기 | 로그 보관 기간과 개인정보, 알림 임계값 |
-| 인프라 기준선 | 없음 | IaC(Terraform)로 네트워크·IAM·외부 노출 기준을 코드화하고, 기준에서 벗어난 구성을 탐지·교정 | 기준을 어디까지 강제할지, 예외 승인 절차 |
+| PEP 위치 | 앱 내부(핸들러, 미들웨어) | ALB OIDC, API 게이트웨이, ZTNA 프록시(앱 `can()`은 2차 방어선 유지) | 앞단 우회(직접·내부 호출) 차단 방법 |
+| PDP 위치 | 앱 내 순수 함수 `can()` | 별도 정책 서비스로 분리 | 장애 시 fail-closed vs fail-open, 속성 조회 주체 재설계 |
+| 서비스 간 통제 | 단일 앱 Ingress/Egress만 NetworkPolicy 제한(`k8s/`) | 서비스 간 mTLS, 마이크로세그멘테이션 | 관측 후 단계적 차단 적용 |
+| 환경 속성 | 미사용 | 기기 상태·위치·시간대 입력 추가 | 수집 에이전트 부담, 오탐 시 사용성 저하 |
+| 지속 평가·감사 | 없음 | 인가 결정 로그, 세션 재평가·폐기 | 로그 보관·개인정보·알림 임계값 |
+| 인프라 기준선 | 없음 | Terraform 등 IaC 기준선 코드화 및 드리프트 탐지 | 강제 범위와 예외 승인 절차 |
 
-### 구현한 부분: 네트워크 계층의 시행 지점 (`k8s/`)
-
-표의 첫 줄은 "앞단 PEP를 거치지 않는 요청(직접 접근, 내부 호출)을 어떻게 차단할지"를 새로 생기는 판단으로 적었습니다. 이 질문을 로컬 kind 클러스터에서 한 가지 방법으로 확인했습니다. 앱 앞에 허용된 출발지(`gateway`)를 하나 두고, 그 밖의 출발지에서 앱으로 직접 보낸 요청은 네트워크 정책이 차단하도록 구성했습니다.
+### 구현된 네트워크 계층 PEP (`k8s/`)
 
 | 구성요소 | 앱 계층 | 네트워크 계층 |
 |---|---|---|
-| 정책 정의 | `apps/web/lib/policy.ts`의 `can()` | `k8s/policies/`의 NetworkPolicy 3장 |
-| 시행 지점(PEP) | 핸들러와 서버 컴포넌트 | 노드의 Cilium(커널에서 패킷을 통과시키거나 폐기) |
-| 판단 입력 | 세션의 사용자·역할, 리소스의 소유자·담당 강사 | 출발지·목적지 파드의 라벨, 포트 |
-| 기본값 | 명시적으로 허용한 경우 외 거부 | 명시적으로 허용한 연결(`gateway`에서 앱의 3000번 포트) 외 거부 |
-| 거부가 보이는 모습 | 401·403 응답 | 응답 없음(시간 초과), Hubble에 정책 거부 기록 |
+| 정책 정의 | `apps/web/lib/policy.ts` `can()` | `k8s/policies/` NetworkPolicy 3장 |
+| 시행 지점(PEP) | 핸들러·서버 컴포넌트 | 노드의 Cilium(커널 패킷 통과·폐기) |
+| 판단 입력 | 세션 사용자·역할, 리소스 소유자·담당 강사 | 출발지·목적지 파드 라벨, 포트 |
+| 기본값 | 명시 허용 외 거부 | `gateway → enroll-app:3000` 외 거부 |
+| 거부 응답 | 401·403 | 무응답(시간 초과) + Hubble 정책 거부 기록 |
 | 검증 | 권한 매트릭스(`apps/web/tests/matrix.test.mjs`) | 두 계층 매트릭스(`k8s/verify/run.mjs`) |
 
-두 계층은 서로를 대신하지 않습니다. 네트워크 정책은 어떤 사용자가 무엇을 요청했는지 모르므로, 허용된 출발지에서 온 요청의 권한은 여전히 `can()`이 판단합니다. 반대로 앱은 요청의 출발지를 확인하지 않으므로, 유효한 계정으로 보낸 요청이라도 허용되지 않은 출발지에서 오면 네트워크 정책이 차단합니다. 검증 표에서 이 둘이 다른 결과(시간 초과와 401·403)로 나뉘어 보입니다.
-
-`k8s/` 구성으로 확인하지 않은 것은 README의 '한계'에 적었습니다. `gateway`는 인증이나 라우팅을 하지 않는 빈 파드이고, 클러스터는 노드가 하나인 로컬 kind 클러스터입니다.
-
-확장 방향 표 가운데 현재 저장소에 이미 있는 것은 두 가지입니다. 첫째, 판단(`can()`)과 시행(핸들러)을 분리했으므로 PDP를 앱 밖의 정책 서비스로 옮길 수 있습니다. 둘째, CI가 의존성 감사와 액션 고정으로 기준에서 벗어난 상태를 확인합니다. 두 가지 모두 코드와 파이프라인 계층의 통제입니다.
+네트워크 정책은 사용자·경로를 모르고 앱은 출발지를 모르므로 두 계층은 서로 대체하지 않고 보완합니다.
 
 ## 6. 검증 근거
 
-`fixed` 브랜치에서 `npm test`로 29건을 실행해 모두 통과했습니다(정책 단위 16건 + 권한 매트릭스 10건 + 로그인 CSRF 방어 3건). 로그인 CSRF 방어 3건은 로그인 경로(`POST /api/login`)가 `Content-Type`이 `application/json`이 아닌 요청에 415로, 다른 출처에서 보낸 요청에 403으로 응답하는지 확인합니다. 415와 403 응답에 `Set-Cookie` 헤더가 없는지도 확인합니다. Next.js 서버는 로그인 요청을 거부할 때 토큰이 포함된 쿠키(`session`)를 설정하면 안 됩니다. `session` 쿠키를 설정하면 공격자는 피해자를 공격자의 계정에 로그인시켜 주체 속성(`uid`, `role`)의 무결성을 침해할 수 있습니다(로그인 CSRF). 로그인 경로는 `can()`의 판단 입력인 세션을 발급하므로, 인증 쪽의 테스트 3건도 6절에 함께 적었습니다. 권한 매트릭스 10건은 앱이 다음과 같이 응답하는지 확인합니다. 비로그인 요청에는 401로 응답합니다. 학생과 강사가 관리자 API에 보낸 요청에는 403으로 응답합니다. 학생이 다른 사용자의 신청을 조회하면 403으로, 본인의 신청을 조회하면 200으로 응답합니다. 강사가 다른 강사의 강의에 들어온 신청을 조회하면 403으로, 담당 강의의 신청을 조회하면 200으로 응답합니다. 관리자가 관리자 API와 다른 사용자의 신청을 조회하면 200으로 응답합니다.
-
-네트워크 계층은 `node k8s/verify/run.mjs`로 확인했습니다. 정책 전 기준선 4건, 정책 후 두 계층 매트릭스 10건, Hubble 차단 기록 4건이 로컬과 GitHub Actions 러너에서 모두 기댓값과 일치했습니다(2026-11-15).
+- **앱 계층 (`fixed` 브랜치 `npm test` 29건 통과):** 정책 단위 테스트 16건, 권한 매트릭스 10건(비로그인 401, 학생·강사 관리자 API 403, 타인 신청·타 강의 신청 403, 본인·담당·관리자 200), 로그인 CSRF 방어 3건(비JSON `Content-Type` 415, 외부 `Origin` 403 및 두 경우 모두 `Set-Cookie` 미포함).
+- **네트워크 계층 (`node k8s/verify/run.mjs`):** 정책 적용 전 기준선 4건, 적용 후 두 계층 매트릭스 10건, Hubble 차단 기록 4건이 로컬과 GitHub Actions에서 모두 일치했습니다(2026-11-15).

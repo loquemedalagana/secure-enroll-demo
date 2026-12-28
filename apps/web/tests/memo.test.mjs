@@ -1,5 +1,4 @@
-// 신청 메모 테스트. API와 Next.js 서버를 띄우고 Next.js 서버에 HTTP 요청을 보낸다(앱 계층, L7).
-// 실행 전에 할 일은 helpers.mjs의 첫 주석에 있다.
+// 신청 메모 테스트.
 // 테스트는 student6이 강의 c4를 신청하고, 테스트가 끝나면 그 신청을 API에서 취소한다.
 // 실패한 테스트의 출력에 쿠키의 값이 포함되지 않도록, 테스트는 쿠키의 값을 assert의 메시지에 넣지 않는다.
 import { test, before, after } from 'node:test';
@@ -27,7 +26,7 @@ async function apiToken(username) {
   return (await res.json()).token;
 }
 
-test('신청 생성: Next.js 서버는 학생이 보낸 신청 생성 요청의 memo 필드에 든 값을 수정 없이 API에 전달하고, API는 전달받은 값을 저장함', async () => {
+test('신청 메모: Next.js가 memo를 원본 그대로 API에 전달·저장', async () => {
   const login = await fetch(`${BASE}/api/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
