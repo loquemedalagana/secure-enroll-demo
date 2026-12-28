@@ -1,0 +1,45 @@
+%%{init: {"flowchart": {"wrappingWidth": 340}, "themeCSS": ".edgeLabel rect{opacity:1;}"}}%%
+%% 그림 17 — 5.1 main으로 가는 PR에서 실행되는 job 14개와 ruleset main의 필수 점검 5개
+%% 실선 = 병합할 수 있는지를 정하는 흐름, 점선 = 실패해도 병합할 수 있는 job의 결과
+%% 파란 상자 = 필수 점검과 ruleset의 확인, 점선 테두리의 상자 = 필수 점검이 아닌 job, 초록 상자 = 병합, 빨간 상자 = 병합 거부
+%% job 14개 = ci 워크플로 6개(web, api, netpol, audit 2개, packet-capture) + defects 워크플로 8개(defect 1 ~ defect 8)
+%% 화살표의 글자 위로 선이 비치지 않도록 글자 배경(.edgeLabel rect)의 opacity 만 이 파일에서 1로 지정했다
+%% audit 의 GitHub 화면 이름(예외 목록의 파일 이름이 붙은 이름)과 행 번호는 본문에 둔다
+flowchart LR
+  PR(["main으로 가는 PR"]):::step
+  subgraph opt["필수 점검이 아닌 job 9개"]
+    direction TB
+    O1["packet-capture
+구간 2와 구간 3의 패킷 캡처"]:::local
+    O2["defect 1 ~ defect 8
+결함 재현 · job 8개"]:::local
+  end
+  subgraph req["필수 점검 5개"]
+    direction TB
+    R1["web
+lint · 빌드 · 웹 테스트"]:::core
+    R2["api
+빌드 · API 테스트"]:::core
+    R3["netpol
+네트워크 정책 확인"]:::core
+    R4["audit (web) · audit (api)
+감사 게이트 · job 2개"]:::core
+  end
+  G["ruleset main
+필수 점검 5개의
+결과 확인"]:::core
+  M["main에 병합할 수 있음"]:::ok
+  X["main에 병합할 수 없음"]:::deny
+  N["실패해도
+병합할 수 있음"]:::local
+  PR --> req
+  PR --> opt
+  req --> G
+  G -- "모두 통과" --> M
+  G -- "하나라도 실패" --> X
+  opt -.-> N
+  classDef step fill:#F1EFE8,stroke:#888780,color:#2C2C2A
+  classDef core fill:#E6F1FB,stroke:#185FA5,color:#042C53
+  classDef ok fill:#E1F5EE,stroke:#0F6E56,color:#04342C
+  classDef deny fill:#FCEBEB,stroke:#A32D2D,color:#501313
+  classDef local fill:#FFFFFF,stroke:#888780,color:#2C2C2A,stroke-dasharray:5 5
