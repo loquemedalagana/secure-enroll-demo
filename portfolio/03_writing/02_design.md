@@ -22,13 +22,13 @@
 | 쿠키의 속성을 정한다 | Next.js 서버는 [`session.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/web/lib/session.ts#L31) 31행의 `httpOnly: true, sameSite: 'lax'`로 쿠키를 설정한다 | S3 | 2.4 |
 | 새 경로는 따로 허용하기 전까지 거부한다 | 인가 Guard는 [`authz.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/authz/authz.guard.ts#L37) 37행에서 `@Authorize`가 붙지 않은 핸들러의 요청에 403으로 응답한다 | S1 | 2.2 |
 
-Next.js 서버가 상태를 변경하는 요청에서 하는 확인(`Origin` 헤더, `Content-Type` 헤더, CSRF token)은 결함 5의 조치이므로 3장에 적는다.
+Next.js 서버가 상태를 변경하는 요청에서 하는 확인(`Origin` 헤더, `Content-Type` 헤더, CSRF token)은 3장의 결함 5에서 적는다.
 
 **[실무 경험]** 중소 규모 IT 기업(B)에서 선임이 구성한 배포 체계 위에서 컨테이너 기반 MSA와 서버리스 API를 개발·배포했고, 그 환경에는 서비스 간 토큰 인증이 있었다(1.4). 이 저장소에서는 인증(누가 보낸 요청인가)과 인가(그 요청이 어떤 데이터에 접근해도 되는가)를 서로 다른 Guard에 두고, 인가 판단을 `policy.ts` 한 파일에 모았다.
 
 ## 2.2 시행: 전역으로 등록한 Guard 두 개 **[직접 구현·검증]**
 
-**인증 Guard와 인가 Guard는 모든 경로에 적용되고, `@Public`이 붙지 않은 핸들러의 요청은 두 Guard를 모두 통과해야 핸들러가 실행된다.** ①(인증·인가가 적용되지 않은 경로)과 S1, S2에 대응하는 구조다.
+**인증 Guard와 인가 Guard는 모든 경로에 적용되고, `@Public`이 붙지 않은 핸들러의 요청은 두 Guard를 모두 통과해야 핸들러가 실행된다.** 전역으로 등록한 Guard 두 개로 ①(인증·인가가 적용되지 않은 경로)과 S1, S2에 대응한다.
 
 ![그림 2. API가 요청 하나를 처리하는 순서](diagrams/02_request_flow.svg)
 
@@ -52,7 +52,7 @@ Next.js 서버가 상태를 변경하는 요청에서 하는 확인(`Origin` 헤
 
 `v2-defect-1`의 코드에서 `@UseGuards(AuthGuard, AuthzGuard)`는 [`auth.controller.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-1/apps/api/src/auth/auth.controller.ts#L10) 10행과 [`enrollments.controller.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-1/apps/api/src/enrollments/enrollments.controller.ts#L8) 8행에만 있었고, [`admin.controller.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-1/apps/api/src/enrollments/admin.controller.ts)에는 없었다. `v2-fix-1`은 [`app.module.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-1/apps/api/src/app.module.ts#L17-L18) 17~18행에 `APP_GUARD` 두 개를 등록했다. 2bed67a의 `apps/api/src`에는 `@UseGuards`가 없다. 결함 1의 재현 결과와 조치는 3장에 적는다.
 
-전역 등록의 대가는 공개 경로를 두 곳에 적어야 한다는 것이다. 공개 경로를 추가하려면 핸들러에 `@Public`을 붙이고, [`guard-coverage.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/guard-coverage.test.mjs#L9) 9행의 `PUBLIC_ROUTES`에도 경로를 적어야 한다. `PUBLIC_ROUTES`에 적지 않은 경로가 access token 없는 요청에 401이 아닌 상태 코드로 응답하면 같은 파일 37행의 테스트가 실패한다(4장).
+Guard를 전역으로 등록한 대신 공개 경로는 두 곳에 적어야 한다. 공개 경로를 추가하려면 핸들러에 `@Public`을 붙이고, [`guard-coverage.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/guard-coverage.test.mjs#L9) 9행의 `PUBLIC_ROUTES`에도 경로를 적어야 한다. `PUBLIC_ROUTES`에 적지 않은 경로가 access token 없는 요청에 401이 아닌 상태 코드로 응답하면 같은 파일 37행의 테스트가 실패한다(4장).
 
 ## 2.3 판단: `policy.ts`의 `can()`과 `enrollmentScope()` **[직접 구현·검증]**
 
@@ -75,14 +75,14 @@ Next.js 서버가 상태를 변경하는 요청에서 하는 확인(`Origin` 헤
 
 **목록의 범위는 `enrollmentScope()`가 DB 쿼리의 조건으로 정한다.** [`policy.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/authz/policy.ts#L66-L77) 66~77행의 `enrollmentScope()`는 학생에게 `{ userId: user.id }`를, 강사에게 `{ course: { instructorId: user.id } }`를, 관리자에게 `{}`를 반환한다. [`enrollments.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/enrollments/enrollments.service.ts#L17-L21) 17~21행의 `listFor()`는 이 값을 `findMany`의 `where`에 넣고, `null`이면 빈 배열을 반환한다. `can()`의 `enrollment:read` 규칙과 `enrollmentScope()`는 서로 다른 함수이므로, [`permission-matrix.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/permission-matrix.test.mjs#L47) 47행의 테스트가 사용자마다 목록에 포함된 신청과 한 건 조회가 허용되는 신청이 같은지 확인한다.
 
-NIST SP 800-207의 구성 요소로는 아래와 같이 대응한다.
+`can()`과 Guard 두 개는 NIST SP 800-207의 구성 요소에 아래와 같이 대응한다.
 
 | 구성 요소 | 이 저장소의 코드 | 하는 일 |
 |---|---|---|
 | 판단(PE) | `policy.ts`의 `can()` | 인가 Guard가 전달한 값만으로 허용 여부를 반환한다. DB를 조회하지 않고 요청 객체를 읽지 않는다 |
 | 시행 지점(PEP) | 인증 Guard, 인가 Guard | `can()`에 전달하는 값을 모으고, `can()`이 `false`를 반환한 요청에 403으로 응답한다 |
 
-인가 Guard가 `can()`에 전달하는 값은 세 가지다. 주체(`user`)는 인증 Guard가 DB에서 읽은 사용자의 `id`와 `role`이다. 행위(`action`)는 핸들러의 `@Authorize`에 적은 값이다. 객체(`resource`)는 인가 Guard가 DB에서 읽은 신청자의 id(`ownerId`)와 담당 강사의 id(`instructorId`)다. 세 값 가운데 클라이언트가 보낸 값을 그대로 쓰는 것은 없다. `can()`은 DB 없이 호출할 수 있으므로 [`policy.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/policy.test.mjs#L61-L63)는 빌드한 `can()`을 직접 호출한다.
+인가 Guard가 `can()`에 전달하는 값은 세 가지다. 주체(`user`)는 인증 Guard가 DB에서 읽은 사용자의 `id`와 `role`이다. 행위(`action`)는 핸들러의 `@Authorize`에 적은 값이다. 객체(`resource`)는 인가 Guard가 DB에서 읽은 신청자의 id(`ownerId`)와 담당 강사의 id(`instructorId`)다. 인가 Guard는 세 값 가운데 어느 것도 클라이언트가 보낸 값을 그대로 쓰지 않는다. `can()`은 DB 없이 호출할 수 있으므로 [`policy.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/policy.test.mjs#L61-L63)는 빌드한 `can()`을 직접 호출한다.
 
 ## 2.4 access token: API만 발급하고 검증한다 **[직접 구현·검증]**
 
@@ -90,7 +90,7 @@ NIST SP 800-207의 구성 요소로는 아래와 같이 대응한다.
 
 ![그림 4. 로그인과 로그인한 뒤의 요청에서 주고받는 값](diagrams/02_token_flow.svg)
 
-*그림 4. Next.js 서버는 아이디와 비밀번호를 직접 확인하지 않고 API에 전달하고, API가 발급한 access token, refresh token, CSRF token을 `HttpOnly` 쿠키로 설정한다. 로그인한 뒤의 요청에서 access token의 서명과 만료를 확인하고 권한을 판단하는 것은 API다.*
+*그림 4. Next.js 서버는 아이디와 비밀번호를 직접 확인하지 않고 API에 전달하고, API가 발급한 access token, refresh token, CSRF token을 `HttpOnly` 쿠키로 설정한다. 로그인한 뒤의 요청에서는 API가 access token의 서명과 만료를 확인하고 권한을 판단한다.*
 
 access token은 JWT(HS256) 형식이고 API가 `node:crypto`의 `createHmac`과 `timingSafeEqual`로 발급하고 검증한다([`token.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/auth/token.ts#L36-L62)). `verifyToken()`은 아래 순서로 확인하고, 하나라도 맞지 않으면 `null`을 반환한다.
 
@@ -102,7 +102,7 @@ access token은 JWT(HS256) 형식이고 API가 `node:crypto`의 `createHmac`과 
 | 4 | 55~59행 | 페이로드의 `sub`가 빈 문자열이 아닌 문자열이고 `exp`가 정수다 |
 | 5 | 60행 | `exp`가 지금 시각보다 뒤다 |
 
-서명을 먼저 확인하므로 `verifyToken()`은 서명이 맞지 않는 access token의 헤더와 페이로드를 `JSON.parse`하지 않는다. 서명이 맞으면 페이로드의 `sub`가 발급된 뒤에 바뀌지 않았다는 것(무결성)이 확인된다. 페이로드는 암호화하지 않으므로 기밀성이 없고, 그래서 `sub`와 `exp`만 포함한다. 역할은 페이로드에 포함하지 않는다. [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/auth/auth.service.ts#L158-L162) 158~162행의 `authenticate()`가 요청마다 `sub`로 DB에서 사용자의 `id`와 `role`을 읽으므로, 역할을 변경하거나 계정을 삭제하면 같은 access token의 다음 요청부터 반영된다.
+서명을 먼저 확인하므로 `verifyToken()`은 서명이 맞지 않는 access token의 헤더와 페이로드를 `JSON.parse`하지 않는다. 서명이 맞으면 `verifyToken()`은 페이로드의 `sub`가 발급된 뒤에 바뀌지 않았다고 판단한다(무결성). 페이로드는 암호화하지 않으므로 기밀성이 없고, 그래서 `sub`와 `exp`만 포함한다. 역할은 페이로드에 포함하지 않는다. [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/auth/auth.service.ts#L158-L162) 158~162행의 `authenticate()`가 요청마다 `sub`로 DB에서 사용자의 `id`와 `role`을 읽으므로, 역할을 변경하거나 계정을 삭제하면 같은 access token의 다음 요청부터 반영된다.
 
 Next.js 서버는 access token을 `session` 쿠키에 `httpOnly: true`, `sameSite: 'lax'`로 설정하고([`session.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/web/lib/session.ts#L31-L33) 31~33행), 요청마다 쿠키의 access token을 `Authorization` 헤더에 넣어 API에 보낸다([`api.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/web/lib/api.ts#L27) 27행). `httpOnly` 쿠키는 페이지의 스크립트가 `document.cookie`를 통해 읽을 수 없다(④, S3). `httpOnly`가 없던 결함 4의 재현과 조치는 3장에 적는다.
 
@@ -113,11 +113,11 @@ Next.js 서버는 access token을 `session` 쿠키에 `httpOnly: true`, `sameSit
 | 구현 | `node:crypto`로 직접 구현한다 | JWT 라이브러리. lock 파일에 추가되는 패키지는 `jose` 1개, `jsonwebtoken` 15개, `@nestjs/jwt` 38개다 | JWT 라이브러리가 하는 확인을 `verifyToken()`이 직접 한다 |
 | access token의 폐기 | API에 세션 저장소를 두지 않고, access token을 폐기하지 않는다 | — | 사용자가 로그아웃해도 이미 발급한 access token은 만료(15분)까지 유효하다 |
 
-표의 내용은 `docs/decisions.md` 2번 결정에 기록한 것이다. access token의 수명이 15분이므로, 사용자가 다시 로그인하지 않고 새 access token을 받는 수단으로 refresh token을 둔다(2.5).
+표의 첫째 행부터 셋째 행까지와 넷째 행의 "세션 저장소를 두지 않는다"는 `docs/decisions.md` 2번 결정에 기록한 내용이다. 만료 시간 15분은 [`token.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/auth/token.ts#L7) 7행의 `TOKEN_TTL_SECONDS = 15 * 60`에 있다. 넷째 행의 대가(로그아웃한 뒤에도 access token이 만료까지 유효하다)는 `docs/v2-defects.md` 5절과 [`auth.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/auth/auth.service.ts#L112-L122) 112~122행의 `logout()`에서 확인했다. `logout()`은 `familyId`가 같은 refresh token만 폐기하고 access token은 폐기하지 않는다. API는 access token을 15분 뒤에 만료시키므로, 사용자가 다시 로그인하지 않고 새 access token을 받도록 refresh token을 함께 발급한다(2.5).
 
 ## 2.5 refresh token: 교체, 재사용 탐지, 유예 시간 **[직접 구현·검증]**
 
-**API는 refresh token을 받을 때마다 교체하고, 폐기된 refresh token을 받으면 `familyId`가 같은 refresh token을 모두 폐기한다.** 공격자가 refresh token을 얻어 사용자를 사칭하는 위협(S3, S4)에 대응한다.
+**API는 refresh token을 받을 때마다 교체하고, 폐기된 refresh token을 받으면 `familyId`가 같은 refresh token을 모두 폐기한다.** 공격자가 refresh token을 얻어 사용자를 사칭하는 위협(S3)에 대응한다.
 
 ![그림 5. API가 POST /auth/refresh로 받은 refresh token의 상태에 따라 하는 일](diagrams/02_refresh_rotation.svg)
 
@@ -136,9 +136,9 @@ Next.js 서버는 access token을 `session` 쿠키에 `httpOnly: true`, `sameSit
 
 **유예 시간은 정상 사용자의 동시 요청을 재사용으로 판단하지 않으려고 두었다.** 브라우저의 탭 두 개가 같은 `refresh` 쿠키로 동시에 요청하면, API는 한 요청에서 refresh token을 교체하고 나머지 요청에서는 방금 폐기한 refresh token을 받는다. 유예 시간이 없으면 API는 나머지 요청을 재사용으로 판단하고, 교체로 발급한 새 refresh token까지 폐기한다. 그래서 API는 교체한 지 30초가 지나지 않은 이전 refresh token을 받으면 어떤 refresh token도 폐기하지 않고 401로만 응답한다(74행, 100행 `if (!(await this.inRotationGrace(row.id))) await this.revokeFamilyIfActive(row, nowMs);`). 새 refresh token은 발급하지 않는다. 교체한 시각의 기록과 비교에는 모두 DB의 `now()`를 쓴다.
 
-같은 refresh token이 포함된 요청 두 개가 동시에 오면 `UPDATE`의 `count`가 1인 요청은 하나뿐이다(84~85행). `count`가 0인 요청은 폐기된 refresh token이 포함된 요청과 같게 처리한다(99~102행).
+같은 refresh token이 포함된 요청 두 개가 동시에 오면 `UPDATE`의 `count`가 1인 요청은 하나뿐이다(84~85행). API는 `count`가 0인 요청을 폐기된 refresh token이 포함된 요청과 똑같이 처리한다(99~102행).
 
-유예 시간의 대가는 두 가지다. 공격자가 훔친 refresh token을 교체한 지 30초 안에 보내면 API는 401로 응답하지만 재사용으로 판단하지 않는다. 탭 두 개가 동시에 요청하면 401을 받은 탭은 `/login`으로 이동한다(`docs/decisions.md` 13번 결정).
+유예 시간을 두면서 두 가지를 감수했다. 공격자가 훔친 refresh token을 교체한 지 30초 안에 보내면 API는 401로 응답하지만 재사용으로 판단하지 않는다. 탭 두 개가 동시에 요청하면 401을 받은 탭은 `/login`으로 이동한다(`docs/decisions.md` 13번 결정).
 
 | 확인하는 내용 | 테스트(2bed67a) |
 |---|---|
