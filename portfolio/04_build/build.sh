@@ -32,7 +32,7 @@ print(f"  합치기 {len(chs)}개 장, 주석 {n_comments}개 제거")
 PY
   mkdir -p "$T/diagrams"; cp "$W"/diagrams/*.svg "$T/diagrams/"; cp print.css "$T/"
   mkdir -p "$T/images"; cp "$IMG"/*.png "$T/images/"
-  ( cd "$T" && pandoc portfolio.md -f markdown -t html5 --self-contained       --css print.css --metadata pagetitle="애플리케이션 인증·인가 통제 및 보안 회귀 검증 설계" -o portfolio.html 2>&1 | grep -v "^$" || true )
+  ( cd "$T" && pandoc portfolio.md -f markdown -t html5 --embed-resources --standalone --css print.css --metadata pagetitle="애플리케이션 인증·인가 통제 및 보안 회귀 검증 설계" -o portfolio.html 2>&1 | grep -v "^$" || true )
   python3 - "$T/portfolio.html" <<'PY2'
 import sys, re
 p = sys.argv[1]; s = open(p, encoding="utf-8").read()
