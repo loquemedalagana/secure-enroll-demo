@@ -48,7 +48,6 @@ API 테스트 파일 12개 가운데 10개는 [`helpers.mjs`](https://github.com
 | `roster.test.mjs` | 3 | 수강생 명단 화면의 HTML에서 메모가 sanitize됐는지 확인한다 |
 
 **커밋 `2bed67a`의 `ci` 워크플로 실행에서 API 테스트 175건과 웹 테스트 37건이 모두 통과했다.** 아래 건수는 [실행 52153739394](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/52153739394)(2026-12-27)의 job 로그에서 읽었다. 로컬에서 직접 실행한 날짜는 0장에 적었다.
-<!-- 확인 필요: 이 장을 쓰면서 확인한 것은 ci 실행 52153739394의 로그다. 0장의 "직접 실행 2026-12-28"은 로컬 실행의 기록이 저장소에 없어서 0장의 문장을 참조만 했다. -->
 
 | job | 실행한 명령 | job 로그의 결과 |
 |---|---|---|
@@ -129,17 +128,17 @@ const PUBLIC_ROUTES = new Set(['GET /health/live', 'GET /health/ready', 'POST /a
   }
 ```
 
-*코드 10. [`guard-coverage.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/guard-coverage.test.mjs#L9) 9행과 [39~44행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/guard-coverage.test.mjs#L39-L44)이다. 테스트는 요청할 경로의 목록을 테스트 파일에 적어 두지 않고, Nest.js가 API를 시작하면서 서버 로그에 기록한 줄에서 읽는다. 읽은 경로가 6개보다 적으면 테스트가 실패한다.*
+*코드 10. [`guard-coverage.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/guard-coverage.test.mjs#L9) 9행과 [39~44행](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/guard-coverage.test.mjs#L39-L44)이다. 테스트는 요청할 경로의 목록을 테스트 파일에 적어 두지 않고, NestJS가 API를 시작하면서 서버 로그에 기록한 줄에서 읽는다. 읽은 경로가 6개보다 적으면 테스트가 실패한다.*
 
-요청할 경로를 테스트 파일에 적어 두면, 컨트롤러를 추가한 개발자가 테스트 파일에 경로를 적지 않은 경우에 테스트는 추가한 경로를 요청하지 않는다. 그래서 테스트 파일에는 공개 경로만 적고, 요청할 경로는 실행 중인 API에서 읽는다. 아래 표에는 코드의 변경마다 `guard-coverage.test.mjs` 37행의 테스트가 실패하는지를 적었다.
+요청할 경로를 테스트 파일에 적어 두면, 컨트롤러를 추가한 개발자가 테스트 파일에 경로를 적지 않은 경우에 테스트는 추가한 경로를 요청하지 않는다. 그래서 테스트 파일에는 공개 경로만 적고, 요청할 경로는 실행 중인 API에서 읽는다. 아래 표에는 코드의 변경마다 `guard-coverage.test.mjs` 37행의 테스트가 실패하는지를 적었다. 마지막 세 행은 실행하지 않고 테스트 코드를 읽어 적은 결과다.
 
 | 코드의 변경 | 37행의 테스트 | 근거 |
 |---|---|---|
 | 컨트롤러에 Guard가 적용되지 않는다(결함 1) | 실패한다. `v2-defect-1`의 코드에 `v2-fix-1`의 테스트를 실행하면 실패하는 3건 가운데 1건이 공개 목록에 없는 경로를 전부 요청하는 테스트다 | `defects` 실행 52153739516의 `defect 1` job 로그에서 확인했다(3.2) |
 | `isPublic()`이 `@Public`을 붙이지 않은 경로의 요청에 `true`를 반환한다(결함 2) | 실패한다. `v2-defect-2`의 코드에 `v2-fix-2`의 테스트를 실행하면 실패하는 6건 가운데 1건이 공개 목록에 없는 경로를 전부 요청하는 테스트다 | `defects` 실행 52153739516의 `defect 2` job 로그에서 확인했다(3.2) |
-| 핸들러에 `@Public`을 붙이고 `PUBLIC_ROUTES`에는 적지 않는다 | 48행에서 건너뛰지 않고 49행에서 요청한다. `@Public`을 붙인 핸들러가 401이 아닌 상태 코드로 응답하면 52행에서 실패한다 | 테스트 코드를 읽어 적었다. 실행해서 확인하지는 않았다 |
-| `PUBLIC_ROUTES`에 적은 경로의 핸들러를 삭제하거나 주소를 변경한다 | 43행에서 실패한다 | 테스트 코드를 읽어 적었다. 실행해서 확인하지는 않았다 |
-| Nest.js가 서버 로그에 기록하는 줄의 형식이 달라져 경로를 6개보다 적게 읽는다 | 41행에서 실패한다 | 테스트 코드를 읽어 적었다. 실행해서 확인하지는 않았다 |
+| 핸들러에 `@Public`을 붙이고 `PUBLIC_ROUTES`에는 적지 않는다 | 48행에서 건너뛰지 않고 49행에서 요청한다. `@Public`을 붙인 핸들러가 401이 아닌 상태 코드로 응답하면 52행에서 실패한다 | 테스트 코드(실행하지 않음) |
+| `PUBLIC_ROUTES`에 적은 경로의 핸들러를 삭제하거나 주소를 변경한다 | 43행에서 실패한다 | 테스트 코드(실행하지 않음) |
+| NestJS가 서버 로그에 기록하는 줄의 형식이 달라져 경로를 6개보다 적게 읽는다 | 41행에서 실패한다 | 테스트 코드(실행하지 않음) |
 
 **37행의 테스트가 확인하는 것은 인증 Guard의 적용 범위이고, 인가는 확인하지 않는다.** 테스트는 경로의 `:id` 자리에 `x`를 넣어 요청하고 상태 코드가 401인지만 비교한다. 공개 목록에 없는 경로 8개의 인가는 4.2의 권한 표 테스트(읽기 5개, 쓰기 2개)와 [`csrf-token.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/csrf-token.test.mjs#L75-L102) 75~102행(`POST /auth/verify-csrf`)이 확인한다. `@Authorize`가 붙지 않은 핸들러의 요청에 인가 Guard가 403으로 응답하는지([`authz.guard.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/authz/authz.guard.ts#L37) 37행)와, `PUBLIC_ROUTES`에 적은 경로를 공개해도 되는지는 어느 테스트도 확인하지 않는다(4.6).
 

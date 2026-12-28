@@ -8,7 +8,7 @@
 
 | 위치 | 역할 | 본문의 절 |
 |---|---|---|
-| [`apps/api/src`](https://github.com/loquemedalagana/secure-enroll-demo/tree/2bed67a/apps/api/src) | API(Nest.js)의 코드다. `auth/`에 인증 Guard와 access token·refresh token의 발급과 검증이, `authz/`에 인가 Guard와 `can()`이, `common/`에 요청 로그가 있다 | 2장 |
+| [`apps/api/src`](https://github.com/loquemedalagana/secure-enroll-demo/tree/2bed67a/apps/api/src) | API(NestJS)의 코드다. `auth/`에 인증 Guard와 access token·refresh token의 발급과 검증이, `authz/`에 인가 Guard와 `can()`이, `common/`에 요청 로그가 있다 | 2장 |
 | [`apps/api/prisma`](https://github.com/loquemedalagana/secure-enroll-demo/tree/2bed67a/apps/api/prisma) | DB 스키마와 마이그레이션 6개다 | 2.5, 2.6 |
 | [`apps/api/test`](https://github.com/loquemedalagana/secure-enroll-demo/tree/2bed67a/apps/api/test) | API 테스트 파일 12개(175건)다 | 4.1~4.4 |
 | [`apps/web`](https://github.com/loquemedalagana/secure-enroll-demo/tree/2bed67a/apps/web) | 웹(Next.js)의 코드다. `app/`에 화면과 요청을 처리하는 코드가, `lib/`에 쿠키 설정과 CSRF 방어가 있다 | 2.4, 3.4, 3.5 |

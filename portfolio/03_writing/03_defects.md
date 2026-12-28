@@ -169,7 +169,7 @@ providers: [
 | 조치 뒤 | `v2-fix-2`의 API는 `Authorization` 헤더 없이 보낸 요청에 401로, `student1`과 `instructor2`의 요청에 403으로 응답했다. 재현 스크립트는 "판정: 양호"를 출력했다 |
 | 채택하지 않은 방안 | `path.startsWith(prefix)`를 `path === prefix`로 변경하는 방안을 `v2-defect-2`의 코드에 적용하면, API는 강의 목록 핸들러로 라우팅된 `GET /courses/` 요청에 401로 응답했다. 메서드와 URL의 목록을 `is-public.ts`에 두는 방안은 같은 목록이 테스트의 `PUBLIC_ROUTES`에 이미 있어서 채택하지 않았다. 두 방안의 변경은 커밋하지 않았다 |
 
-요청을 핸들러로 라우팅하는 일은 Nest.js가 한다. `isPublic()`이 주소를 따로 비교하면 Nest.js의 URL 라우팅 규칙(주소 끝의 `/`, 대소문자)을 비교식에도 똑같이 구현해야 한다. 조치한 뒤의 `isPublic()`은 Nest.js가 라우팅한 핸들러에 `@Public`이 붙어 있는지만 확인한다(2.2). 공개 목록에 없는 경로를 전부 요청하는 테스트는 결함 1에서 추가했고, 나중에 넣은 결함 2의 코드에서 실패했다(1.3).
+요청을 핸들러로 라우팅하는 일은 NestJS가 한다. `isPublic()`이 주소를 따로 비교하면 NestJS의 URL 라우팅 규칙(주소 끝의 `/`, 대소문자)을 비교식에도 똑같이 구현해야 한다. 조치한 뒤의 `isPublic()`은 NestJS가 라우팅한 핸들러에 `@Public`이 붙어 있는지만 확인한다(2.2). 공개 목록에 없는 경로를 전부 요청하는 테스트는 결함 1에서 추가했고, 나중에 넣은 결함 2의 코드에서 실패했다(1.3).
 
 ## 3.4 브라우저가 자동으로 넣는 쿠키: 결함 5 **[직접 구현·검증]**
 
@@ -293,7 +293,7 @@ Next.js 서버는 `Content-Type` 헤더가 `application/json`이 아닌 요청�
 | 웹 테스트 | 32건이 모두 통과했다(`roster.test.mjs`가 없다) | 37건 중 2건이 실패했다 | 35건이 모두 통과했다 |
 | 추가한 의존성 | 없다 | 없다 | `sanitize-html` 2.18.2와 `@types/sanitize-html` |
 
-방안 1의 코드에서 웹 테스트 2건이 실패한 이유는 두 가지다. React가 `<b>`를 `&lt;b&gt;`로 인코딩해서 응답의 HTML에 `<b>질문</b>`이 없었고, 메모의 `alert(1)`이 텍스트로 남았다. 메모 입력 칸이 서식을 만들지 않는 화면이라면 의존성을 추가하지 않는 방안 1이 방안 2보다 낫다. API가 `memo` 필드에 `<`나 `>`가 포함된 요청을 400으로 거부하는 방안은 메모 입력 칸에서 굵게 쓴 메모(`<b>질문</b>`)도 거부하므로 채택하지 않았다. `<script>` 태그만 제거하는 방안도 채택하지 않았다. 재현 요청에서 공격자가 삽입한 스크립트는 `<script>` 태그가 아니라 `<img>` 태그의 `onerror` 속성에 있기 때문이다. 그래서 `MEMO_ALLOWLIST`에는 제거할 태그가 아니라 남길 태그를 적었다.
+방안 1의 코드에서 웹 테스트 2건이 실패한 이유는 두 가지다. React가 `<b>`를 `&lt;b&gt;`로 인코딩해서 응답의 HTML에 `<b>질문</b>`이 없었고, 메모의 `alert(1)`이 텍스트로 남았다. 메모 입력 칸이 서식을 만들지 않는 화면이라면 의존성을 추가하지 않는 방안 1이 방안 2보다 낫다. API가 `memo` 필드에 `<`나 `>`가 포함된 요청을 400으로 거부하는 방안은 메모 입력 칸에서 굵게 쓴 메모(`<b>질문</b>`)도 거부하므로 채택하지 않았다. `<script>` 태그만 제거하는 방안도, 재현 요청에서 공격자가 삽입한 스크립트가 `<script>` 태그가 아니라 `<img>` 태그의 `onerror` 속성에 있으므로 채택하지 않았다. 그래서 `MEMO_ALLOWLIST`에는 제거할 태그가 아니라 남길 태그를 적었다.
 
 ```
 const MEMO_ALLOWLIST = { allowedTags: ['b', 'i', 'u', 'div', 'br'], allowedAttributes: {} };
@@ -313,7 +313,7 @@ const MEMO_ALLOWLIST = { allowedTags: ['b', 'i', 'u', 'div', 'br'], allowedAttri
 
 결함이 있으면 실패하는 테스트는 [`roster.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/web/tests/roster.test.mjs#L61-L73) 61행, 65행, 69행에 있다. 61행의 테스트는 응답의 HTML에 `onerror` 속성이 있는 `<img>` 태그가 없는지를, 65행의 테스트는 `<b>질문</b>`이 그대로 있는지를, 69행의 테스트는 메모의 `<script>` 태그와 `href`가 `javascript:`인 `<a>` 태그가 없는지를 확인한다. `v2-defect-7`의 코드에 `v2-fix-7`의 웹 테스트를 실행하면 35건 중 61행과 69행의 테스트 2건이 실패한다(3.2). 수정 태그 뒤의 커밋 [`388cb13`](https://github.com/loquemedalagana/secure-enroll-demo/commit/388cb13)에서는 oxlint의 `react/no-danger` 규칙을 추가했다. `apps/web`의 코드에 `dangerouslySetInnerHTML`을 추가하면 CI의 lint 단계가 오류로 보고하고, 수강생 명단 화면의 한 행에만 예외 주석을 두었다(2bed67a의 `page.tsx` 40행).
 
-**[실무 경험]** 이전 직장에서 rich text editor 라이브러리를 써 본 경험이 있다(1.4). rich text editor 라이브러리는 메모로 보낼 HTML을 브라우저에서 생성한다. 그런데 이 저장소의 API는 rich text editor를 거치지 않고 `curl`로 보낸 `memo`에도 201로 응답한다. 그래서 rich text editor 라이브러리를 쓰더라도 메모는 출력하기 전에 sanitize해야 한다. 이 저장소에서는 rich text editor 라이브러리를 추가하지 않고 메모 입력 칸을 `contenteditable` 속성으로 만들었고, HTML sanitization은 메모를 입력하는 화면이 아니라 메모를 출력하는 수강생 명단 화면(Next.js 서버)에 두었다.
+**[실무 경험]** 이전 직장에서 rich text editor 라이브러리를 써 본 경험이 있다(1.4). rich text editor 라이브러리는 메모로 보낼 HTML을 브라우저에서 생성하지만, 이 저장소의 API는 rich text editor를 거치지 않고 `curl`로 보낸 `memo`에도 201로 응답한다. 그래서 rich text editor 라이브러리를 쓰더라도 메모는 출력하기 전에 sanitize해야 한다. 이 저장소에서는 rich text editor 라이브러리를 추가하지 않고 메모 입력 칸을 `contenteditable` 속성으로 만들었고, HTML sanitization은 메모를 입력하는 화면이 아니라 메모를 출력하는 수강생 명단 화면(Next.js 서버)에 두었다.
 
 ## 3.6 나머지 결함: 결함 3, 결함 4, 결함 6, 결함 8 **[직접 구현·검증]**
 
@@ -359,7 +359,7 @@ const MEMO_ALLOWLIST = { allowedTags: ['b', 'i', 'u', 'div', 'br'], allowedAttri
 | 항목 | 결함 6 |
 |---|---|
 | 원인 코드 | `search()`가 `$queryRawUnsafe`에 `` `SELECT id, title FROM courses WHERE title ILIKE '%${q}%' ORDER BY id ASC` ``를 전달한다([`courses.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-6/apps/api/src/courses/courses.service.ts#L18-L20) 18~20행) |
-| 재현 | `Authorization` 헤더 없이 보낸 `GET /courses?q=` 요청의 검색어마다 API의 응답이 달랐다. 작은따옴표 하나에는 500으로 응답했다. `암호학' OR '%'='`(tautology 기반)에는 강의 2건으로 응답했다. `암호학' UNION SELECT username, "passwordHash" FROM users --`(UNION 기반)에는 계정 이름과 비밀번호 해시 5건으로, `UNION SELECT id, phone FROM enrollments --`에는 신청 id와 전화번호 3건으로 응답했다 |
+| 재현 | `Authorization` 헤더 없이 보낸 `GET /courses?q=` 요청의 검색어마다 API의 응답이 달랐다. 작은따옴표 하나에는 500으로, `암호학' OR '%'='`(tautology 기반)에는 강의 2건으로 응답했다. `암호학' UNION SELECT username, "passwordHash" FROM users --`(UNION 기반)에는 계정 이름과 비밀번호 해시 5건으로, `UNION SELECT id, phone FROM enrollments --`에는 신청 id와 전화번호 3건으로 응답했다 |
 | 추가한 테스트 | 결함 태그의 API 테스트 94건은 모두 통과했다. 94건 중 강의 검색 테스트 2건은 작은따옴표가 없는 검색어만 보냈다. 검색어 다섯 종류를 보내는 테스트 5건을 추가했다(커밋 [`d8eb300`](https://github.com/loquemedalagana/secure-enroll-demo/commit/d8eb300), 2bed67a의 [`courses.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/courses.test.mjs#L98-L122) 98행, 104행, 110행, 116행, 122행). `d8eb300`에서 API 테스트는 99건 중 5건이 실패했다 |
 | 조치 | `$queryRawUnsafe`를 Prisma의 `$queryRaw` 태그드 템플릿으로 변경했다(커밋 [`085f3a4`](https://github.com/loquemedalagana/secure-enroll-demo/commit/085f3a4), [`courses.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-fix-6/apps/api/src/courses/courses.service.ts#L19-L20) 19~20행). API는 SQL 문자열과 검색어를 DB에 따로 보내고(prepared statement), DB는 검색어를 플레이스홀더 `$1`의 값으로만 쓴다 |
 | 조치 뒤 | `v2-fix-6`의 API는 위 검색어 네 개에 모두 200과 빈 배열(`[]`)로 응답했다. 검색어 `보안`에는 조치 전과 같이 강의 1건으로 응답했다 |
@@ -394,9 +394,9 @@ IDOR 취약점은 핸들러에 비교식 하나가 없어서가 아니라, API�
 | CI와 브라우저 | CI는 브라우저를 실행하지 않는다. `document.cookie`의 반환값, cross-site 요청의 `Cookie` 헤더, `onerror` 속성의 스크립트 실행은 로컬 브라우저에서 한 번씩 확인했고, 코드를 변경할 때마다 다시 확인하지는 않는다 |
 | 결함 5의 결함 태그에서 실행한 테스트 | `v2-defect-5`의 코드에서 결함 태그의 웹 테스트를 실행한 결과는 진단 보고서에 기록하지 않았고, 이 장을 쓰면서도 실행하지 않았다. `v2-defect-5`의 웹 테스트 파일 3개에는 테스트가 24건 있고, `GET /api/enrollments/:id/cancel`을 요청하는 테스트는 없다 |
 | 결함 5의 수정 태그 | `defects` 워크플로의 `defect 5` job은 `v2-fix-5`의 코드를 확인한다. `v2-fix-5`의 코드에는 CSRF token 확인이 없다. CSRF token 확인은 수정 태그 뒤의 커밋에서 추가했고, `ci` 워크플로가 실행하는 웹 테스트(`cancel.test.mjs` 93행, 106행, 162행)가 확인한다 |
-| 결함 8의 실패 건수 | `v2-defect-8`의 코드에 `v2-fix-8`의 테스트를 실행하면 12건이 실패한다. 결함 8 때문에 실패하는 테스트는 3건이다. 나머지 9건은 request body에 `userId`를 넣지 않는 `v2-fix-8`의 테스트이고, `v2-defect-8`의 API는 `userId`가 없는 요청에 400으로 응답한다. `defects` 워크플로는 실패한 테스트가 1건 이상인지만 확인하고, 실패한 이유는 구분하지 않는다 |
+| 결함 8의 실패 건수 | `v2-defect-8`의 코드에 `v2-fix-8`의 테스트를 실행하면 12건이 실패하는데, 이 가운데 결함 8 때문에 실패하는 테스트는 3건이다. 나머지 9건은 request body에 `userId`를 넣지 않는 `v2-fix-8`의 테스트이고, `v2-defect-8`의 API는 `userId`가 없는 요청에 400으로 응답한다. `defects` 워크플로는 실패한 테스트가 1건 이상인지만 확인하고, 실패한 이유는 구분하지 않는다 |
 | 커밋하지 않은 측정 | 결함 2, 결함 3, 결함 6, 결함 8의 조치 방안은 결함이 있는 코드에 하나씩 적용해 측정했고, 측정에 쓴 변경은 커밋하지 않았다. 측정한 방법과 결과는 진단 보고서 4.1절에 있다. 결함 4, 결함 5, 결함 7에서 측정한 방안은 측정용 커밋과 revert 커밋으로 남겼다 |
-| 결함 6의 범위 | 공격자가 검색어로 `users` 테이블과 `enrollments` 테이블을 조회할 수 있다는 것만 확인했다. 검색어로 데이터를 변경하거나 삭제할 수 있는지는 확인하지 않았다. API가 DB에 접속하는 계정에는 최소 권한을 적용하지 않았다(2.7) |
+| 결함 6의 범위 | 공격자가 검색어로 `users` 테이블과 `enrollments` 테이블을 조회할 수 있다는 것만 확인했고, 데이터를 변경하거나 삭제할 수 있는지는 확인하지 않았다. API가 DB에 접속하는 계정에는 최소 권한을 적용하지 않았다(2.7) |
 
 결함 여덟 개는 대표적인 유형이고 전체 목록이 아니다. 세션 고정과 로그인 시도 횟수 제한은 다루지 않았다(1.6). 테스트 전체의 건수와 직접 실행한 결과는 4장에 적는다.
 

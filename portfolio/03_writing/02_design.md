@@ -71,7 +71,7 @@ Guard를 전역으로 등록한 대신 공개 경로는 두 곳에 적어야 한
 
 **기본 거부는 `can()`의 세 곳에 있다.** `can()`은 사용자가 없는 요청(27행 `if (!user) return false;`), 역할이 세 가지가 아닌 사용자의 요청(28행), 규칙에 없는 행위(56~57행 `default: return false;`)에 `false`를 반환한다. 속성 규칙이 있는 행위는 대상 없이 호출해도 관리자가 아니면 `false`를 반환한다(39행, 49행, 54행 `if (!resource) return false;`).
 
-**규칙은 최소 권한을 따른다.** 학생은 본인의 신청만 조회하고 취소한다. 강사는 담당 강의의 신청을 조회만 하고 취소하지 못한다. 수강생 명단에는 수강생 전원의 전화번호가 들어 있으므로 `roster:read`는 학생의 요청을 허용하지 않는다. 강사와 관리자는 신청을 생성하지 못한다.
+**규칙은 최소 권한을 따른다.** 학생은 본인의 신청만 조회하고 취소하며, 강사는 담당 강의의 신청을 조회만 하고 취소하지 못한다. 수강생 명단에는 수강생 전원의 전화번호가 들어 있으므로 `roster:read`는 학생의 요청을 허용하지 않는다. 강사와 관리자는 신청을 생성하지 못한다.
 
 **목록의 범위는 `enrollmentScope()`가 DB 쿼리의 조건으로 정한다.** [`policy.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/authz/policy.ts#L66-L77) 66~77행의 `enrollmentScope()`는 학생에게 `{ userId: user.id }`를, 강사에게 `{ course: { instructorId: user.id } }`를, 관리자에게 `{}`를 반환한다. [`enrollments.service.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/src/enrollments/enrollments.service.ts#L17-L21) 17~21행의 `listFor()`는 이 값을 `findMany`의 `where`에 넣고, `null`이면 빈 배열을 반환한다. `can()`의 `enrollment:read` 규칙과 `enrollmentScope()`는 서로 다른 함수이므로, [`permission-matrix.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/permission-matrix.test.mjs#L47) 47행의 테스트가 사용자마다 목록에 포함된 신청과 한 건 조회가 허용되는 신청이 같은지 확인한다.
 
@@ -82,7 +82,7 @@ Guard를 전역으로 등록한 대신 공개 경로는 두 곳에 적어야 한
 | 판단(PE) | `policy.ts`의 `can()` | 인가 Guard가 전달한 값만으로 허용 여부를 반환한다. DB를 조회하지 않고 요청 객체를 읽지 않는다 |
 | 시행 지점(PEP) | 인증 Guard, 인가 Guard | `can()`에 전달하는 값을 모으고, `can()`이 `false`를 반환한 요청에 403으로 응답한다 |
 
-인가 Guard가 `can()`에 전달하는 값은 세 가지다. 주체(`user`)는 인증 Guard가 DB에서 읽은 사용자의 `id`와 `role`이다. 행위(`action`)는 핸들러의 `@Authorize`에 적은 값이다. 객체(`resource`)는 인가 Guard가 DB에서 읽은 신청자의 id(`ownerId`)와 담당 강사의 id(`instructorId`)다. 인가 Guard는 세 값 가운데 어느 것도 클라이언트가 보낸 값을 그대로 쓰지 않는다. `can()`은 DB 없이 호출할 수 있으므로 [`policy.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/policy.test.mjs#L61-L63)는 빌드한 `can()`을 직접 호출한다.
+인가 Guard가 `can()`에 전달하는 값은 세 가지다. 주체(`user`)는 인증 Guard가 DB에서 읽은 사용자의 `id`와 `role`이고, 행위(`action`)는 핸들러의 `@Authorize`에 적은 값이며, 객체(`resource`)는 인가 Guard가 DB에서 읽은 신청자의 id(`ownerId`)와 담당 강사의 id(`instructorId`)다. 인가 Guard는 세 값 가운데 어느 것도 클라이언트가 보낸 값을 그대로 쓰지 않는다. `can()`은 DB 없이 호출할 수 있으므로 [`policy.test.mjs`](https://github.com/loquemedalagana/secure-enroll-demo/blob/2bed67a/apps/api/test/policy.test.mjs#L61-L63)는 빌드한 `can()`을 직접 호출한다.
 
 ## 2.4 access token: API만 발급하고 검증한다 **[직접 구현·검증]**
 
