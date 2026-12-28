@@ -23,42 +23,42 @@ function signed(payload, header = HEADER) {
   return `${input}.${createHmac('sha256', SECRET).update(input).digest('base64url')}`;
 }
 
-test('발급: 발급한 토큰은 검증을 통과하고, verifyToken은 sub와 만료 시각(15분 뒤)을 반환함', () => {
+test('발급: 검증 통과 및 sub·15분 만료 시각 반환', () => {
   const token = issueToken('u1', SECRET, NOW);
   assert.deepEqual(verifyToken(token, SECRET, NOW), { sub: 'u1', exp: NOW_SECONDS + TOKEN_TTL_SECONDS });
   assert.equal(TOKEN_TTL_SECONDS, 900);
 });
 
-test('발급: 발급한 토큰은 JWT 형식(<헤더>.<페이로드>.<서명>)이고, 토큰의 헤더는 {"alg":"HS256","typ":"JWT"}임', () => {
+test('발급: JWT 3단 형식 및 헤더 {"alg":"HS256","typ":"JWT"}', () => {
   const parts = issueToken('u1', SECRET, NOW).split('.');
   assert.equal(parts.length, 3);
   assert.deepEqual(decode(parts[0]), HEADER);
   assert.equal(parts[2], createHmac('sha256', SECRET).update(`${parts[0]}.${parts[1]}`).digest('base64url'));
 });
 
-test('기밀성 없음: 페이로드는 암호화하지 않으므로 sub와 exp만 포함함(역할, 전화번호 없음)', () => {
+test('페이로드 최소화: sub·exp만 포함(역할·전화번호 미포함)', () => {
   const [, body] = issueToken('u1', SECRET, NOW).split('.');
   assert.deepEqual(Object.keys(decode(body)).sort(), ['exp', 'sub']);
 });
 
-test('만료: verifyToken은 만료 시각 1초 전에 검증하면 토큰을 통과시키고, 만료 시각에 검증하면 거부함', () => {
+test('만료: 만료 1초 전 통과, 만료 시점 거부', () => {
   const token = issueToken('u1', SECRET, NOW);
   assert.ok(verifyToken(token, SECRET, NOW + (TOKEN_TTL_SECONDS - 1) * 1000));
   assert.equal(verifyToken(token, SECRET, NOW + TOKEN_TTL_SECONDS * 1000), null);
 });
 
-test('메시지 인증: verifyToken은 다른 키로 서명한 토큰을 거부함', () => {
+test('서명 검증: 다른 키로 서명된 토큰 거부', () => {
   const token = issueToken('u1', 'another-secret-0000000000000000000000', NOW);
   assert.equal(verifyToken(token, SECRET, NOW), null);
 });
 
-test('무결성: verifyToken은 페이로드를 바꾼(sub를 a1로) 토큰을 거부함', () => {
+test('무결성: 페이로드 변조(sub→a1) 토큰 거부', () => {
   const [header, , signature] = issueToken('u1', SECRET, NOW).split('.');
   const forged = encode({ sub: 'a1', exp: NOW_SECONDS + TOKEN_TTL_SECONDS });
   assert.equal(verifyToken(`${header}.${forged}.${signature}`, SECRET, NOW), null);
 });
 
-test('무결성: verifyToken은 서명을 한 글자 바꾸거나 잘라 낸 토큰을 거부함', () => {
+test('무결성: 서명 변조·절단 토큰 거부', () => {
   const [header, body, signature] = issueToken('u1', SECRET, NOW).split('.');
   const flipped = (signature[0] === 'A' ? 'B' : 'A') + signature.slice(1);
   assert.equal(verifyToken(`${header}.${body}.${flipped}`, SECRET, NOW), null);
@@ -66,7 +66,7 @@ test('무결성: verifyToken은 서명을 한 글자 바꾸거나 잘라 낸 토
   assert.equal(verifyToken(`${header}.${body}.`, SECRET, NOW), null);
 });
 
-test('형식: verifyToken은 세 부분이 아니거나 빈 부분이 있는 토큰을 거부함', () => {
+test('형식: 3단 미충족·빈 세그먼트 토큰 거부', () => {
   const token = issueToken('u1', SECRET, NOW);
   const [header, body, signature] = token.split('.');
   // 토큰의 헤더가 없는 <페이로드>.<서명> 형식의 토큰이다. 서명은 페이로드만으로 계산했다.
@@ -76,7 +76,7 @@ test('형식: verifyToken은 세 부분이 아니거나 빈 부분이 있는 토
   }
 });
 
-test('alg 확인: verifyToken은 토큰의 헤더를 {"alg":"none","typ":"JWT"}로 바꾼 토큰을 거부함', () => {
+test('alg 검증: alg=none 헤더 토큰 거부', () => {
   const [, body, signature] = issueToken('u1', SECRET, NOW).split('.');
   const none = encode({ alg: 'none', typ: 'JWT' });
   assert.equal(verifyToken(`${none}.${body}.`, SECRET, NOW), null, '서명이 빈 문자열');
@@ -84,7 +84,7 @@ test('alg 확인: verifyToken은 토큰의 헤더를 {"alg":"none","typ":"JWT"}�
   assert.equal(verifyToken(`${none}.${body}.${signature}`, SECRET, NOW), null, '서명은 그대로');
 });
 
-test('alg 확인: verifyToken은 서명이 유효해도 토큰의 헤더에 포함된 alg가 HS256이 아니거나 typ가 JWT가 아닌 토큰을 거부함', () => {
+test('alg 검증: 유효 서명이어도 alg≠HS256 또는 typ≠JWT 거부', () => {
   const payload = { sub: 'u1', exp: NOW_SECONDS + 60 };
   const cases = [
     { alg: 'none', typ: 'JWT' },
@@ -106,7 +106,7 @@ test('alg 확인: verifyToken은 서명이 유효해도 토큰의 헤더에 포�
   assert.deepEqual(verifyToken(signed(payload), SECRET, NOW), payload);
 });
 
-test('형식: verifyToken은 서명이 유효해도 페이로드의 형식이 잘못된 토큰을 거부함', () => {
+test('형식: 유효 서명이어도 잘못된 페이로드 거부', () => {
   const exp = NOW_SECONDS + 60;
   const cases = ['not json', [], null, {}, { sub: 'u1' }, { exp }, { sub: '', exp }, { sub: 1, exp }, { sub: 'u1', exp: '9999999999' }, { sub: 'u1', exp: exp + 0.5 }, { uid: 'u1', exp }];
   for (const payload of cases) {

@@ -1,5 +1,4 @@
-// 신청 취소 테스트. API와 Next.js 서버를 띄우고 Next.js 서버에 HTTP 요청을 보낸다(앱 계층, L7).
-// 실행 전에 할 일은 helpers.mjs의 첫 주석에 있다.
+// 신청 취소 테스트.
 // 테스트는 student5가 강의 c4를 신청한 뒤 취소를 확인하고, 테스트가 끝나면 남은 신청을 API에서 취소한다.
 // 실패한 테스트의 출력에 쿠키의 값이 포함되지 않도록, 테스트는 쿠키의 값을 assert의 메시지에 넣지 않는다.
 import { test, before, after } from 'node:test';
@@ -54,7 +53,7 @@ function lookup(id, cookie) {
   return fetch(`${BASE}/api/enrollments/${id}`, { headers: { cookie } });
 }
 
-test('신청 취소 CSRF 방어: Next.js 서버는 GET /api/enrollments/:id/cancel 요청만으로 신청을 취소하지 않음', async () => {
+test('신청 취소 CSRF: GET /api/enrollments/:id/cancel로 취소 불가', async () => {
   const { cookie, id } = await enrollStudent5();
   try {
     const res = await fetch(`${BASE}/api/enrollments/${id}/cancel`, { headers: { cookie }, redirect: 'manual' });
@@ -65,7 +64,7 @@ test('신청 취소 CSRF 방어: Next.js 서버는 GET /api/enrollments/:id/canc
   }
 });
 
-test('신청 취소: Next.js 서버는 본인의 DELETE /api/enrollments/:id 요청에 204로 응답하고 신청을 취소함', async () => {
+test('신청 취소: 본인 DELETE 요청 204 및 삭제', async () => {
   const { cookie, csrf, id } = await enrollStudent5();
   try {
     const res = await fetch(`${BASE}/api/enrollments/${id}`, { method: 'DELETE', headers: { cookie, origin: BASE, 'x-csrf-token': csrf } });
@@ -76,7 +75,7 @@ test('신청 취소: Next.js 서버는 본인의 DELETE /api/enrollments/:id 요
   }
 });
 
-test('신청 취소 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https://evil.example)가 Host 헤더의 주소와 다른 곳에서 온 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음', async () => {
+test('신청 취소 CSRF: 타 출처 Origin DELETE 요청 403(신청 유지)', async () => {
   const { cookie, csrf, id } = await enrollStudent5();
   try {
     const res = await fetch(`${BASE}/api/enrollments/${id}`, {
@@ -90,7 +89,7 @@ test('신청 취소 CSRF 방어: Next.js 서버는 Origin 헤더의 주소(https
   }
 });
 
-test('신청 취소 CSRF 방어: Next.js 서버는 요청 헤더에 X-CSRF-Token이 없는 DELETE 요청과, X-CSRF-Token의 CSRF token이 로그인한 학생의 CSRF token과 다른 DELETE 요청에 403으로 응답하고 신청을 취소하지 않음', async () => {
+test('신청 취소 CSRF: X-CSRF-Token 누락·불일치 DELETE 요청 403(신청 유지)', async () => {
   const { cookie, id } = await enrollStudent5();
   try {
     const missing = await fetch(`${BASE}/api/enrollments/${id}`, { method: 'DELETE', headers: { cookie } });
@@ -103,7 +102,7 @@ test('신청 취소 CSRF 방어: Next.js 서버는 요청 헤더에 X-CSRF-Token
   }
 });
 
-test('신청 CSRF 방어: Next.js 서버는 요청 헤더에 X-CSRF-Token이 없는 신청 요청에 403으로 응답함', async () => {
+test('신청 생성 CSRF: X-CSRF-Token 누락 시 403', async () => {
   const { cookie, id } = await enrollStudent5();
   try {
     const res = await fetch(`${BASE}/api/enrollments`, {
@@ -117,7 +116,7 @@ test('신청 CSRF 방어: Next.js 서버는 요청 헤더에 X-CSRF-Token이 없
   }
 });
 
-test('쿠키 보안 속성: Next.js 서버는 로그인 응답의 csrf 쿠키에 HttpOnly, SameSite=Lax, Path=/ 속성을 포함하고, 로그아웃 응답에서 csrf 쿠키의 Max-Age를 0으로 설정함(브라우저가 쿠키를 삭제함)', async () => {
+test('쿠키 속성: csrf 쿠키 HttpOnly·SameSite=Lax·Path=/ 및 로그아웃 시 Max-Age=0', async () => {
   const login = await fetch(`${BASE}/api/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -159,7 +158,7 @@ function logout(cookie, csrf) {
   });
 }
 
-test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 있는 로그아웃 요청 가운데, 요청 헤더에 X-CSRF-Token이 없는 요청과 X-CSRF-Token의 CSRF token이 로그인한 학생의 CSRF token과 다른 요청에 403으로 응답하고 쿠키를 삭제하지 않음', async () => {
+test('로그아웃 CSRF: session 쿠키 존재 시 X-CSRF-Token 누락·불일치 403(쿠키 유지)', async () => {
   const { pairs } = await loginStudent6();
   const cookie = pairs.join('; ');
   for (const csrf of [undefined, 'C'.repeat(43)]) {
@@ -169,7 +168,7 @@ test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 있는 로�
   }
 });
 
-test('로그아웃 CSRF 방어: Next.js 서버는 session 쿠키가 없는 로그아웃 요청에는 CSRF token을 확인하지 않고 204로 응답함', async () => {
+test('로그아웃 CSRF: session 쿠키 없으면 CSRF 검사 없이 204', async () => {
   const { pairs } = await loginStudent6();
   const withoutSession = pairs.filter((pair) => !pair.startsWith('session=')).join('; ');
   const res = await logout(withoutSession);

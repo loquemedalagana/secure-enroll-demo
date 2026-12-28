@@ -1,5 +1,4 @@
-// 수강생 명단 화면 테스트. API와 Next.js 서버를 띄우고 Next.js 서버에 HTTP 요청을 보낸다(앱 계층, L7).
-// 실행 전에 할 일은 helpers.mjs의 첫 주석에 있다.
+// 수강생 명단 화면 테스트.
 // 결함 7(저장형 XSS): 결함 태그의 코드에서는 "저장형 XSS 방어" 테스트가 실패한다. 수정 태그의 코드에서는 통과한다.
 // 테스트는 쿠키의 값과 전화번호를 assert의 메시지에 넣지 않는다.
 import { test, before, after } from 'node:test';
@@ -58,15 +57,15 @@ after(async () => {
   await servers?.stop();
 });
 
-test('저장형 XSS 방어: Next.js 서버는 담당 강사의 요청이 있으면 학생이 memo 필드에 삽입한 onerror 속성을 HTML sanitization으로 제거한 HTML을 응답으로 보냄', () => {
+test('저장형 XSS 방어: memo의 onerror 속성 제거', () => {
   assert.doesNotMatch(rosterHtml, /<img\b[^>]*\sonerror=/i);
 });
 
-test('HTML sanitization: Next.js 서버는 담당 강사의 요청이 있으면 허용 목록에 있는 <b> 태그를 수정 없이 포함한 HTML을 응답으로 보냄', () => {
+test('HTML sanitization: 허용 목록 <b> 태그 유지', () => {
   assert.ok(rosterHtml.includes('<b>질문</b>'), '수강생 명단 화면의 HTML에 <b>질문</b>이 없음');
 });
 
-test('저장형 XSS 방어: Next.js 서버는 담당 강사의 요청이 있으면 학생이 memo 필드에 삽입한 <script> 태그와 href가 javascript:인 <a> 태그를 HTML sanitization으로 제거한 HTML을 응답으로 보냄', () => {
+test('저장형 XSS 방어: memo의 <script>·javascript: 링크 제거', () => {
   // 페이지에는 Next.js가 넣은 <script> 태그가 있으므로, 메모에서 온 스크립트(alert(1))와 javascript:가 없는지로 확인한다.
   assert.ok(!rosterHtml.includes('alert(1)'), '수강생 명단 화면의 HTML에 메모의 스크립트(alert(1))가 남음');
   assert.doesNotMatch(rosterHtml, /javascript:/i);
