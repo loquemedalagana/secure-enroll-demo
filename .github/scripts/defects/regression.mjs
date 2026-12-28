@@ -18,7 +18,7 @@ function finish(lines, code) {
 
 const tag = state === 'defect' ? `v2-defect-${number}` : `v2-fix-${number}`;
 const title = `**${state === 'defect' ? '결함 태그' : '수정 태그'} \`${tag}\` 회귀 테스트**`;
-const RENAMED_AFTER_FIX = ['1', '2', '3', '6', '8'];
+const RENAMED_AFTER_FIX = ['1', '2', '3', '4', '5', '6', '7', '8'];
 const note = RENAMED_AFTER_FIX.includes(number)
   ? ['', `참고: 표의 테스트 이름은 \`v2-fix-${number}\` 태그 시점의 이름이며, \`main\`에서는 이후 일부 정리되었습니다.`]
   : [];
