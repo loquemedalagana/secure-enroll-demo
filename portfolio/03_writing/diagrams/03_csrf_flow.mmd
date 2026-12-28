@@ -1,0 +1,28 @@
+%%{init: {"themeVariables": {"noteBkgColor": "#E6F1FB", "noteBorderColor": "#185FA5", "noteTextColor": "#042C53"}, "sequence": {"mirrorActors": false}}}%%
+%% 그림 7 — 3.4 공격자가 만든 사이트의 링크를 누른 학생의 브라우저가 보내는 요청과, 결함 5를 조치한 뒤의 응답
+%% 실선 = 요청, 점선 = 응답과 페이지, 파란 상자 = 구간의 이름(넓은 상자)과 Next.js 서버가 하는 확인(Next.js 서버 위의 상자)
+%% 위 구간 = 결함 태그 v2-defect-5 의 코드, 아래 구간 = 커밋 2bed67a 의 코드(수정 태그 v2-fix-5 에 CSRF token 확인을 더한 코드)
+%% Next.js 서버가 CSRF token 을 API 의 POST /auth/verify-csrf 로 확인하는 요청과 응답은 그리지 않고 상자에 적었다
+%% 화살표에는 주고받는 값을 쉬운 말로 적는다. 코드의 이름과 행 번호는 본문(3.4)에 둔다
+%% 상자의 색은 mermaid.json 을 그대로 두고 이 파일에서만 다른 그림의 파란색으로 맞췄다
+sequenceDiagram
+  autonumber
+  participant X as 공격자가 만든 사이트
+  participant B as 학생의 브라우저
+  participant W as Next.js 서버
+  participant A as API
+  Note over X,A: 결함이 있는 코드
+  X-->>B: 신청 취소 주소로 가는 링크가 있는 페이지
+  B->>W: 학생이 링크를 누름<br/>GET 요청, 브라우저가 쿠키를 넣음
+  W->>A: 학생의 access token으로 신청 취소 요청
+  A-->>W: 신청을 취소함
+  W-->>B: 내 신청 내역 화면으로 이동
+  Note over X,A: 조치한 뒤
+  X-->>B: 같은 링크가 있는 페이지
+  B->>W: 학생이 링크를 누름<br/>GET 요청, 브라우저가 쿠키를 넣음
+  W-->>B: 404, 신청은 취소되지 않음
+  B->>W: 학생이 내 신청 내역 화면의 취소 버튼을 누름<br/>DELETE 요청, CSRF token을 헤더에 넣음
+  Note over W: Origin 헤더 확인<br/>CSRF token을 API에 보내 확인
+  W->>A: 학생의 access token으로 신청 취소 요청
+  A-->>W: 신청을 취소함
+  W-->>B: 204
