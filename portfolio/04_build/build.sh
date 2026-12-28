@@ -10,7 +10,7 @@ IMG=$ROOT/../docs/diagnosis/images   # 진단 보고서의 캡처. 본문에서�
 B=build
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-CHAPTERS=(00_summary 01_problem 02_design 03_defects 04_verification 05_ci_supply_chain)   # 장을 추가하면 이 목록에 파일 이름을 순서대로 추가한다
+CHAPTERS=(00_summary 01_problem 02_design 03_defects 04_verification 05_ci_supply_chain 06_appendix)   # 장을 추가하면 이 목록에 파일 이름을 순서대로 추가한다
 NAME="김승원_애플리케이션_인증인가통제_포트폴리오"
 REPO="github.com/loquemedalagana/secure-enroll-demo"   # 표지(cover.html)의 {{REPO}} 자리에 들어간다
 
@@ -43,7 +43,7 @@ def capfix(m):
 s = re.sub(r"<p><em>((?:(?!</?p[ >]).)*?)</em></p>", capfix, s, flags=re.S)
 s = re.sub(r'</figure>\s*(<p class="caption">(?:(?!</p>).)*?</p>)', r'\1</figure>', s, flags=re.S)
 s = re.sub(r'(<pre[^>]*>(?:(?!</pre>).)*?</pre>)\s*(<p class="caption">(?:(?!</p>).)*?</p>)', r'<div class="codecap">\1\2</div>', s, flags=re.S)
-s = re.sub(r'(<h2[^>]*>)(\d+\.\d+)(\s)', r'\1<span class="secnum">\2</span>\3', s)
+s = re.sub(r'(<h2[^>]*>)((?:\d+|A)\.\d+)(\s)', r'\1<span class="secnum">\2</span>\3', s)
 mh = re.search(r'<h2[^>]*>(?:<span class="secnum">)?1\.2(?:</span>)?\s', s)
 if mh:
     ts = s.find('<table', mh.end()); te = s.find('</table>', ts)
