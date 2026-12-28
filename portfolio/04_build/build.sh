@@ -10,7 +10,7 @@ IMG=$ROOT/../docs/diagnosis/images   # 진단 보고서의 캡처. 본문에서�
 B=build
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-CHAPTERS=(00_summary 01_problem 02_design 03_defects)   # 장을 추가하면 이 목록에 파일 이름을 순서대로 추가한다
+CHAPTERS=(00_summary 01_problem 02_design 03_defects 04_verification)   # 장을 추가하면 이 목록에 파일 이름을 순서대로 추가한다
 NAME="김승원_애플리케이션_인증인가통제_포트폴리오"
 REPO="github.com/loquemedalagana/secure-enroll-demo"   # 표지(cover.html)의 {{REPO}} 자리에 들어간다
 
