@@ -110,7 +110,7 @@ node .github/scripts/defects/defect-7.mjs
 
 ### 브라우저 검증
 
-2026-12-25 Chrome 158 시크릿 창에서 `instructor2`로 `http://localhost:3000/courses/c4/enrollments`를 열자 굵은 글자 "질문", 깨진 이미지 아이콘 뒤에 `onerror` 스크립트가 삽입한 "스크립트가 실행됨" 문자열이 표시됐습니다(전화번호 모자이크 처리).
+2026-12-25 Chrome 158 시크릿 창에서 `instructor2`로 `http://localhost:3000/courses/c4/enrollments`를 열자 굵은 글자 "질문", 깨진 이미지 아이콘 뒤에 `onerror` 스크립트가 삽입한 "스크립트가 실행됨" 문자열이 표시됐습니다(전화번호는 검은색으로 가림).
 
 ![결함 상태의 수강생 명단 화면: 메모가 출력된 칸의 <img> 뒤에 "스크립트가 실행됨"이 보임](images/defect-7-roster-defect.png)
 
@@ -364,7 +364,7 @@ node .github/scripts/defects/defect-7.mjs --expect blocked
 
 Next.js 응답의 `<td>`는 `<td><b>질문</b></td>`만 남고 `<img>`·`onerror`는 제거됩니다. API(`GET /courses/c4/enrollments`)는 설계대로 원본 `memo`를 그대로 반환하고, 렌더링 지점인 Next.js 서버 컴포넌트에서 sanitize합니다.
 
-2026-12-25 Chrome 158 시크릿 창에서도 굵은 글자 "질문"만 정상 표시되고 스크립트는 실행되지 않았습니다(전화번호 모자이크 처리).
+2026-12-25 Chrome 158 시크릿 창에서도 굵은 글자 "질문"만 정상 표시되고 스크립트는 실행되지 않았습니다(전화번호는 검은색으로 가림).
 
 ![수정 상태의 수강생 명단 화면: 메모가 출력된 칸에 굵은 글자 "질문"만 보임](images/defect-7-roster-fix.png)
 
