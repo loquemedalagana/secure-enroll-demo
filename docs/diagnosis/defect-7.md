@@ -114,7 +114,7 @@ node .github/scripts/defects/defect-7.mjs
 
 ![결함 상태의 수강생 명단 화면: 메모가 출력된 칸의 <img> 뒤에 "스크립트가 실행됨"이 보임](images/defect-7-roster-defect.png)
 
-같은 화면 Console에서 `document.cookie`를 실행하면 결함 4에서 적용한 `HttpOnly` 속성([결함 4 보고서 4.2절](defect-4.md#42-적용한-조치)) 덕분에 빈 문자열(`''`)이 반환됩니다. `HttpOnly`가 쿠키 탈취는 막아주지만 스크립트 실행 자체는 막지 못합니다(Console의 404는 `<img src="x">` 로드 실패 기록).
+같은 화면 Console에서 `document.cookie`를 실행하면 결함 4에서 적용한 `HttpOnly` 속성([결함 4 보고서 4.2절](defect-4.md#42-적용-내역)) 덕분에 빈 문자열(`''`)이 반환됩니다. `HttpOnly`가 쿠키 탈취는 막아주지만 스크립트 실행 자체는 막지 못합니다(Console의 404는 `<img src="x">` 로드 실패 기록).
 
 ![결함 상태의 Console: document.cookie가 빈 문자열을 반환함](images/defect-7-roster-defect-cookie.png)
 
