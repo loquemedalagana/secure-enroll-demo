@@ -130,7 +130,7 @@ node .github/scripts/defects/defect-5-attacker.mjs e1
 | 응답 상태 코드 | 401 | 307 |
 | 신청 `e1` | 유지 | **취소됨** |
 
-2026-12-08 Chrome 158 시크릿 창에서 확인했습니다(쿠키 값은 모자이크 처리).
+2026-12-08 Chrome 158 시크릿 창에서 확인했습니다(쿠키 값은 검은색으로 가림).
 
 ![결함 상태의 Network 탭: <img>가 보낸 cancel 요청의 Request Headers에 Cookie 헤더가 없음](images/defect-5-image-request-defect.png)
 
