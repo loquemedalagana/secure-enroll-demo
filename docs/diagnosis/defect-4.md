@@ -84,7 +84,7 @@ node .github/scripts/defects/defect-4.mjs
 판정: 취약 (Set-Cookie에 HttpOnly 속성 없음)
 ```
 
-4) 브라우저 확인 (Chrome, 2026-11-29): 로그인 후 DevTools Console에서 `document.cookie`가 `session=<토큰>`을 반환하고, Application 탭의 HttpOnly 열이 비어 있습니다.
+4) 브라우저 확인 (Chrome, 2026-11-29): 로그인 후 DevTools Console에서 `document.cookie`가 `session=<토큰>`을 반환하고, Application 탭의 HttpOnly 열이 비어 있습니다(토큰 값은 검은색으로 가림).
 
 ![결함 상태 Console: document.cookie에 토큰 노출](images/defect-4-document-cookie-defect.png)
 
