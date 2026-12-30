@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-1` 로컬 API (`http://127.0.0.1:4000`) |
 | 경로 | `GET /admin/enrollments` |
 | 분류 | OWASP Top 10 2025 A07 Authentication Failures / CWE-306 (중요 기능의 인증 누락) |
-| 위험도 | 높음 |
+| 위험도 | 높음 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | PEP(정책 시행 지점). `AdminController`에 인증·인가 Guard가 적용되지 않아 `can()`이 호출되지 않음 |
 | 상태 | 조치 완료 (`v2-fix-1`) |
 

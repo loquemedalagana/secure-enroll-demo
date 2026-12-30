@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-3` 로컬 API (`http://127.0.0.1:4000`) 및 서버 로그 |
 | 경로 | `POST /auth/login` 및 인증이 필요한 모든 경로 |
 | 분류 | OWASP Top 10 2025 A09 Security Logging and Alerting Failures / CWE-532 (로그 파일에 민감 정보 기록) |
-| 위험도 | 중간 |
+| 위험도 | 중간 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | 자격 증명 보호. PEP·PE는 정상 동작하지만 인증 Guard와 로그인 핸들러가 자격 증명을 표준 출력에 기록함 |
 | 상태 | 조치 완료 (`v2-fix-3`) |
 

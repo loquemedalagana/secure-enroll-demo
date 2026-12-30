@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-4` 로컬 Next.js 서버(`http://127.0.0.1:3000`) 및 API(`http://127.0.0.1:4000`) |
 | 경로 | Next.js 서버 `POST /api/login` (`Set-Cookie` 헤더) |
 | 분류 | OWASP Top 10 2025 A02 Security Misconfiguration / CWE-1004 (민감 쿠키에 `HttpOnly` 없음) |
-| 위험도 | 중간 |
+| 위험도 | 중간 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | 브라우저 쿠키 저장소. API의 PEP·PE는 정상이나, `session` 쿠키에 `httpOnly: true`가 없어 스크립트가 `document.cookie`로 토큰을 읽을 수 있음 |
 | 상태 | 조치 완료 (`v2-fix-4`) |
 

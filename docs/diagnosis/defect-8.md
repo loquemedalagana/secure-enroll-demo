@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-8` 로컬 API (`http://127.0.0.1:4000`) |
 | 경로 | `POST /enrollments` (학생 토큰 필요) |
 | 분류 | OWASP Top 10 2025 A01 Broken Access Control / CWE-639 (IDOR) |
-| 위험도 | 높음 |
+| 위험도 | 높음 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | 객체 속성(소유자/신청자). 시행 지점(PEP)과 판단(PE)은 정상 동작하지만, 핸들러가 신청자를 토큰이 아닌 request body의 `userId`로 저장함 |
 | 상태 | 조치 완료 (`v2-fix-8`) |
 

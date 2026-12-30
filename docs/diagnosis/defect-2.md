@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-2` 로컬 API (`http://127.0.0.1:4000`) |
 | 경로 | `GET /courses/:id/enrollments` |
 | 분류 | OWASP Top 10 2025 A07 Authentication Failures / CWE-306 (중요 기능의 인증 누락) |
-| 위험도 | 높음 |
+| 위험도 | 높음 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | PEP(정책 시행 지점). 전역 Guard가 적용되어 있으나 경로가 `/courses`로 시작하면 인증·인가를 건너뜀 |
 | 상태 | 조치 완료 (`v2-fix-2`) |
 

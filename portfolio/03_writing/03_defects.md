@@ -26,7 +26,7 @@
 | 7 | 수강생 명단 화면이 신청 메모를 sanitize하지 않고 `dangerouslySetInnerHTML`로 출력한다([`page.tsx`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-7/apps/web/app/courses/%5Bid%5D/enrollments/page.tsx#L33) 33행) | 저장형 XSS. 공격자가 신청 메모에 삽입한 스크립트가 강사나 관리자의 브라우저에서 실행된다 | S3 · ③ | A05 / CWE-79 | 중간 | 메모를 허용 목록(allow-list)으로 sanitize한 뒤에 출력한다 |
 | 8 | 신청 생성 핸들러가 신청자를 request body의 `userId` 필드로 정한다([`enrollments.controller.ts`](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-8/apps/api/src/enrollments/enrollments.controller.ts#L24) 24행) | IDOR. 로그인한 학생이 본인이 아닌 사용자의 이름으로 신청할 수 있다 | S2 · ③ | A01 / CWE-639 | 높음 | 신청자를 `user.id`로 정하고 DTO에서 `userId`를 삭제했다 |
 
-분류는 OWASP Top 10 2025와 CWE의 번호이고, 위험도는 결함별 진단 보고서(`docs/diagnosis/defect-N.md`) 1절에서 근거와 함께 정한 값이다.
+분류는 OWASP Top 10 2025와 CWE의 번호이다. 위험도는 전제 조건과 피해 범위를 함께 보고 정했다. 기준표와 조치 우선순위는 `docs/v2-defects.md` 3절에, 결함별 근거는 진단 보고서(`docs/diagnosis/defect-N.md`) 1절에 있다.
 
 결함을 만드는 데 공개된 CVE를 재현하는 코드와 취약한 버전의 의존성은 쓰지 않았다. 저장소의 규칙으로 정했기 때문이다(1.6). 결함 7의 메모 입력 칸도 rich text editor 라이브러리를 추가하지 않고 `contenteditable` 속성으로 만들었다(3.5).
 

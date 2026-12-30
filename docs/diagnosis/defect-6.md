@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-6` 로컬 API (`http://127.0.0.1:4000`) |
 | 경로 | `GET /courses?q=` (공개 경로) |
 | 분류 | OWASP Top 10 2025 A05 Injection / CWE-89 (SQL Injection) |
-| 위험도 | 높음 |
+| 위험도 | 높음 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | 객체(`courses` 테이블). Guard(PEP)는 정상 동작하지만, 검색어가 SQL 문자열에 결합되어 `users`·`enrollments` 등 다른 테이블까지 조회됨 |
 | 상태 | 조치 완료 (`v2-fix-6`) |
 

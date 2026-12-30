@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-7` 로컬 환경 — Next.js(`http://127.0.0.1:3000`), API(`http://127.0.0.1:4000`) |
 | 경로 | Next.js `GET /courses/:id/enrollments` (메모 저장: API `POST /enrollments` `memo` 필드) |
 | 분류 | OWASP Top 10 2025 A05 Injection / CWE-79 (Stored XSS) |
-| 위험도 | 중간 |
+| 위험도 | 중간 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | Next.js 수강생 명단 서버 컴포넌트. API의 인증·인가는 정상 동작하지만, `memo`를 HTML sanitization 없이 `dangerouslySetInnerHTML`로 출력해 강사·관리자 브라우저에서 스크립트가 실행됨 |
 | 상태 | 조치 완료 (`v2-fix-7`) |
 
