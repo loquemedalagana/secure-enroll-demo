@@ -31,10 +31,10 @@ sequenceDiagram
 
 Next.js 서버가 로그인 응답에서 `session` 쿠키를 설정할 때 `httpOnly: true`를 지정하지 않았습니다. `session` 쿠키에는 API가 발급한 토큰이 그대로 들어 있으므로, XSS와 결합되면(XSS를 통한 HTTP 세션 하이재킹) 공격자가 토큰을 탈취해 Next.js 서버를 거치지 않고 API를 직접 호출할 수 있습니다.
 
-| 위험도 근거 | 내용 |
+| 구분 | 근거 |
 |---|---|
-| 높이는 쪽 | 모든 역할(관리자 포함)에 동일 쿠키 옵션 적용([`route.ts` 50~55행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/web/app/api/login/route.ts#L50-L55)). 토큰 조기 폐기 불가, API는 호출자가 웹 서버인지 구분하지 않음 |
-| 낮추는 쪽 | 단독으로는 악용 불가(선행 XSS 필요, 결함 7은 별도 브랜치). 토큰 만료 1시간([`token.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/api/src/auth/token.ts#L6)) |
+| 상향 요인 | 모든 역할(관리자 포함)에 동일 쿠키 옵션 적용([`route.ts` 50~55행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/web/app/api/login/route.ts#L50-L55)). 토큰 조기 폐기 불가, API는 호출자가 웹 서버인지 구분하지 않음 |
+| 하향 요인 | 단독으로는 악용 불가(선행 XSS 필요, 결함 7은 별도 브랜치). 토큰 만료 1시간([`token.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/api/src/auth/token.ts#L6)) |
 
 선행 XSS가 필요해 위험도를 중간으로 두었습니다(결함 7이 공존하는 환경이라면 높음).
 
