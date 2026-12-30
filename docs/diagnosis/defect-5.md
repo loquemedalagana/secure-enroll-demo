@@ -130,7 +130,7 @@ node .github/scripts/defects/defect-5-attacker.mjs e1
 | 응답 상태 코드 | 401 | 307 |
 | 신청 `e1` | 유지 | **취소됨** |
 
-2026-12-08 Chrome 158 시크릿 창에서 확인했습니다(쿠키 값은 모자이크 처리).
+2026-12-08 Chrome 158 시크릿 창에서 확인했습니다(쿠키 값은 검은색으로 가림).
 
 ![결함 상태의 Network 탭: <img>가 보낸 cancel 요청의 Request Headers에 Cookie 헤더가 없음](images/defect-5-image-request-defect.png)
 
@@ -312,7 +312,7 @@ flowchart TB
 - **방안 3 (`Sec-Fetch-Site`)**: Node.js `fetch` 기반 테스트와 스크립트가 해당 헤더를 보내지 않아 미적용.
 - **방안 4 (`SameSite=Strict`)**: GET 상태 변경 원인이 그대로 남음.
 - **방식 A**: 쿠키를 쓰지 않는 `Authorization` 직접 호출까지 거부함. 방식 B는 쿠키를 다루는 Next.js에서만 검증함.
-- **HMAC double-submit cookie**: 서명 키(`TOKEN_SECRET`)를 API에만 둔다는 설계 원칙([`docs/decisions.md`](../decisions.md#2-토큰은-api가-발급하고-검증한다))에 어긋남.
+- **HMAC double-submit cookie**: 서명 키(`TOKEN_SECRET`)를 API에만 둔다는 설계 원칙([`docs/decisions.md`](../decisions.md#2-토큰은-api가-직접-발급하고-검증한다))에 어긋남.
 - **POST + 폼**: 변경량은 최소지만 Next.js(POST)와 API(DELETE) 메서드가 불일치함. 참고로 방안 1·2·5 적용 상태에서 공격자 폼 POST를 브라우저로 확인했을 때(2026-12-25 Chrome 158) `Cookie` 없이 `Origin: http://127.0.0.1:4812`, `Sec-Fetch-Site: cross-site`로 전송되어 401로 차단됐습니다.
 
 ![수정 상태의 Network 탭: 공격자가 만든 페이지의 폼이 보낸 POST 요청의 Request Headers에 Cookie 헤더가 없고 Origin 헤더가 있음](images/defect-5-form-post-fix.png)

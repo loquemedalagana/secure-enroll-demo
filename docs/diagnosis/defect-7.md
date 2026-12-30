@@ -110,11 +110,11 @@ node .github/scripts/defects/defect-7.mjs
 
 ### 브라우저 검증
 
-2026-12-25 Chrome 158 시크릿 창에서 `instructor2`로 `http://localhost:3000/courses/c4/enrollments`를 열자 굵은 글자 "질문", 깨진 이미지 아이콘 뒤에 `onerror` 스크립트가 삽입한 "스크립트가 실행됨" 문자열이 표시됐습니다(전화번호 모자이크 처리).
+2026-12-25 Chrome 158 시크릿 창에서 `instructor2`로 `http://localhost:3000/courses/c4/enrollments`를 열자 굵은 글자 "질문", 깨진 이미지 아이콘 뒤에 `onerror` 스크립트가 삽입한 "스크립트가 실행됨" 문자열이 표시됐습니다(전화번호는 검은색으로 가림).
 
 ![결함 상태의 수강생 명단 화면: 메모가 출력된 칸의 <img> 뒤에 "스크립트가 실행됨"이 보임](images/defect-7-roster-defect.png)
 
-같은 화면 Console에서 `document.cookie`를 실행하면 결함 4에서 적용한 `HttpOnly` 속성([결함 4 보고서 4.2절](defect-4.md#42-적용한-조치)) 덕분에 빈 문자열(`''`)이 반환됩니다. `HttpOnly`가 쿠키 탈취는 막아주지만 스크립트 실행 자체는 막지 못합니다(Console의 404는 `<img src="x">` 로드 실패 기록).
+같은 화면 Console에서 `document.cookie`를 실행하면 결함 4에서 적용한 `HttpOnly` 속성([결함 4 보고서 4.2절](defect-4.md#42-적용-내역)) 덕분에 빈 문자열(`''`)이 반환됩니다. `HttpOnly`가 쿠키 탈취는 막아주지만 스크립트 실행 자체는 막지 못합니다(Console의 404는 `<img src="x">` 로드 실패 기록).
 
 ![결함 상태의 Console: document.cookie가 빈 문자열을 반환함](images/defect-7-roster-defect-cookie.png)
 
@@ -364,7 +364,7 @@ node .github/scripts/defects/defect-7.mjs --expect blocked
 
 Next.js 응답의 `<td>`는 `<td><b>질문</b></td>`만 남고 `<img>`·`onerror`는 제거됩니다. API(`GET /courses/c4/enrollments`)는 설계대로 원본 `memo`를 그대로 반환하고, 렌더링 지점인 Next.js 서버 컴포넌트에서 sanitize합니다.
 
-2026-12-25 Chrome 158 시크릿 창에서도 굵은 글자 "질문"만 정상 표시되고 스크립트는 실행되지 않았습니다(전화번호 모자이크 처리).
+2026-12-25 Chrome 158 시크릿 창에서도 굵은 글자 "질문"만 정상 표시되고 스크립트는 실행되지 않았습니다(전화번호는 검은색으로 가림).
 
 ![수정 상태의 수강생 명단 화면: 메모가 출력된 칸에 굵은 글자 "질문"만 보임](images/defect-7-roster-fix.png)
 
