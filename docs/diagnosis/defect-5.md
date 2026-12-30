@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-5` 로컬 환경 — Next.js(`http://127.0.0.1:3000`), API(`http://127.0.0.1:4000`) |
 | 경로 | Next.js `GET /api/enrollments/:id/cancel` → API `DELETE /enrollments/:id` |
 | 분류 | OWASP Top 10 2025 A01 Broken Access Control / CWE-352 (CSRF) |
-| 위험도 | 중간 |
+| 위험도 | 중간 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | 시행 지점(PEP)인 Next.js Route Handler. API의 인증·인가(PE)는 정상 동작하지만, Next.js가 신청 취소를 GET으로 받아 외부 사이트 링크 클릭만으로 취소가 실행됨 |
 | 상태 | 조치 완료 (`v2-fix-5`) |
 

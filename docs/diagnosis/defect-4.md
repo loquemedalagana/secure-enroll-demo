@@ -5,7 +5,7 @@
 | 대상 | 태그 `v2-defect-4` 로컬 Next.js 서버(`http://127.0.0.1:3000`) 및 API(`http://127.0.0.1:4000`) |
 | 경로 | Next.js 서버 `POST /api/login` (`Set-Cookie` 헤더) |
 | 분류 | OWASP Top 10 2025 A02 Security Misconfiguration / CWE-1004 (민감 쿠키에 `HttpOnly` 없음) |
-| 위험도 | 중간 |
+| 위험도 | 중간 ([기준](../v2-defects.md#위험도-기준)) |
 | 해당 구성 요소 | 브라우저 쿠키 저장소. API의 PEP·PE는 정상이나, `session` 쿠키에 `httpOnly: true`가 없어 스크립트가 `document.cookie`로 토큰을 읽을 수 있음 |
 | 상태 | 조치 완료 (`v2-fix-4`) |
 
@@ -31,10 +31,10 @@ sequenceDiagram
 
 Next.js 서버가 로그인 응답에서 `session` 쿠키를 설정할 때 `httpOnly: true`를 지정하지 않았습니다. `session` 쿠키에는 API가 발급한 토큰이 그대로 들어 있으므로, XSS와 결합되면(XSS를 통한 HTTP 세션 하이재킹) 공격자가 토큰을 탈취해 Next.js 서버를 거치지 않고 API를 직접 호출할 수 있습니다.
 
-| 위험도 근거 | 내용 |
+| 구분 | 근거 |
 |---|---|
-| 높이는 쪽 | 모든 역할(관리자 포함)에 동일 쿠키 옵션 적용([`route.ts` 50~55행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/web/app/api/login/route.ts#L50-L55)). 토큰 조기 폐기 불가, API는 호출자가 웹 서버인지 구분하지 않음 |
-| 낮추는 쪽 | 단독으로는 악용 불가(선행 XSS 필요, 결함 7은 별도 브랜치). 토큰 만료 1시간([`token.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/api/src/auth/token.ts#L6)) |
+| 상향 요인 | 모든 역할(관리자 포함)에 동일 쿠키 옵션 적용([`route.ts` 50~55행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/web/app/api/login/route.ts#L50-L55)). 토큰 조기 폐기 불가, API는 호출자가 웹 서버인지 구분하지 않음 |
+| 하향 요인 | 단독으로는 악용 불가(선행 XSS 필요, 결함 7은 별도 브랜치). 토큰 만료 1시간([`token.ts` 6행](https://github.com/loquemedalagana/secure-enroll-demo/blob/v2-defect-4/apps/api/src/auth/token.ts#L6)) |
 
 선행 XSS가 필요해 위험도를 중간으로 두었습니다(결함 7이 공존하는 환경이라면 높음).
 
