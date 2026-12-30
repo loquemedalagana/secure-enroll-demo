@@ -443,3 +443,15 @@ node .github/scripts/defects/defect-6.mjs --expect blocked
 | 수정 커밋 푸시 | `159648f` | 통과 (99건) | [45948629507](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/45948629507) |
 
 `159648f`는 수정 커밋([`085f3a4`](https://github.com/loquemedalagana/secure-enroll-demo/commit/085f3a4))과 문서 커밋 2건을 함께 푸시한 실행입니다. 보존 기간(90일)이 지난 뒤에도 `defects.yml` 워크플로로 동일한 실패·통과 결과를 재현할 수 있습니다.
+
+## 6. Burp Suite 진단 기록
+
+2026-12-30 로컬에서 태그 `v2-defect-6`의 API(`http://127.0.0.1:4000`)와 태그 `v2-fix-6`의 API(`http://127.0.0.1:4001`)를 함께 실행하고, Burp Suite Repeater에서 2절 4번의 `UNION SELECT` 요청을 Target만 바꿔 보냈습니다.
+
+결함 상태의 API는 `200`으로 응답하고 `users` 테이블 5건을 반환합니다(비밀번호 해시는 `scrypt$` 뒤를 검은색으로 가림).
+
+![결함 상태의 Burp Suite Repeater: UNION SELECT가 포함된 GET /courses 요청에 API가 200으로 응답하고 계정 이름과 비밀번호 해시 5건을 반환함](images/defect-6-burp-union-defect.png)
+
+조치 뒤의 API는 `200`과 `[]`로 응답합니다.
+
+![수정 상태의 Burp Suite Repeater: UNION SELECT가 포함된 GET /courses 요청에 API가 200과 []로 응답함](images/defect-6-burp-union-fix.png)

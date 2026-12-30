@@ -350,3 +350,19 @@ node .github/scripts/defects/defect-8.mjs --expect blocked
 | 수정 커밋 푸시 | `3067506` | 통과 (132건) | [45978284047](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/45978284047) |
 
 실행 로그 보존 기간(90일) 이후에도 `defects.yml` 워크플로로 동일한 실패·통과 결과를 재현할 수 있습니다.
+
+## 6. Burp Suite 진단 기록
+
+2026-12-30 로컬에서 태그 `v2-defect-8`의 API(`http://127.0.0.1:4000`)와 태그 `v2-fix-8`의 API(`http://127.0.0.1:4001`)를 함께 실행하고, Burp Suite Repeater에서 `student1`(`u1`)의 토큰으로 `POST /enrollments` 요청을 보냈습니다(토큰은 `eyJ` 뒤를, 전화번호는 전체를 검은색으로 가림).
+
+request body의 `userId`에 `student3`의 id(`u3`)를 넣으면 결함 상태의 API는 `201`로 응답하고, 응답의 `userId`는 `u3`입니다. 토큰 없이 보낸 요청에는 `401`로 응답했습니다.
+
+![결함 상태의 Burp Suite Repeater: student1의 토큰과 userId u3으로 보낸 POST /enrollments 요청에 API가 201로 응답하고 응답의 userId가 u3임](images/defect-8-burp-userid-defect.png)
+
+조치 뒤의 API는 `userId`가 있는 request body에 `400`(`property userId should not exist`)으로 응답합니다. 캡처의 `Host` 헤더에는 `127.0.0.1:4000`이 남아 있지만 Repeater는 Target(`127.0.0.1:4001`)으로 요청을 보냅니다.
+
+![수정 상태의 Burp Suite Repeater: userId u3이 있는 POST /enrollments 요청에 API가 400과 "property userId should not exist"로 응답함](images/defect-8-burp-userid-fix.png)
+
+`userId`를 빼고 보내면 `201`로 응답하고, 응답의 `userId`는 토큰을 발급받은 사용자(`u1`)입니다.
+
+![수정 상태의 Burp Suite Repeater: userId가 없는 POST /enrollments 요청에 API가 201로 응답하고 응답의 userId가 u1임](images/defect-8-burp-token-user-fix.png)

@@ -384,3 +384,21 @@ Next.js 응답의 `<td>`는 `<td><b>질문</b></td>`만 남고 `<img>`·`onerror
 |---|---|---|
 | [`1cec4a0`](https://github.com/loquemedalagana/secure-enroll-demo/commit/1cec4a0) (방안 1 측정) | 실패 — `web` lint·build 통과, `npm test` 37건 중 2건 실패(`roster.test.mjs` 2·3번). 나머지 job 통과 ([실행 51724928255](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724928255)) | 통과 — 태그 기준 실행 ([실행 51724928140](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724928140)) |
 | [`d0f9173`](https://github.com/loquemedalagana/secure-enroll-demo/commit/d0f9173) (`1cec4a0` revert) | 통과 — `web` lint 0 errors, `npm test` 37건 통과 ([실행 51724962018](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724962018)) | 통과 — `defect 7` 결함 태그 `취약`(35건 중 2건 실패) → 수정 태그 `양호`(35건 통과) ([실행 51724961960](https://github.com/loquemedalagana/secure-enroll-demo/actions/runs/51724961960)) |
+
+## 6. Burp Suite 진단 기록
+
+2026-12-30 로컬에서 태그 `v2-defect-7`의 API(`http://127.0.0.1:4000`)와 Next.js 서버(`http://127.0.0.1:3000`), 태그 `v2-fix-7`의 Next.js 서버(`http://127.0.0.1:3001`)를 함께 실행했습니다. Next.js 서버 2개는 태그 `v2-defect-7`의 API를 함께 사용합니다.
+
+Burp Suite Repeater에서 `student4`(`u4`)의 토큰으로 `memo`에 서식과 `onerror` 스크립트를 넣은 `POST /enrollments` 요청을 보내면 API는 `201`로 응답합니다(토큰은 `eyJ` 뒤를, 전화번호는 전체를 검은색으로 가림). Repeater에서 한글이 깨진 채 전송되어 2절의 메모에서 `질문`을 `Question`으로 바꿨고, 스크립트는 실행 여부가 대화상자로 보이도록 `alert('stored XSS')`로 바꿨습니다.
+
+![Burp Suite Repeater: memo에 <b>Question</b>과 onerror 속성이 있는 <img>를 넣은 POST /enrollments 요청에 API가 201로 응답함](images/defect-7-burp-memo-post.png)
+
+조치는 API가 아니라 메모를 출력하는 Next.js 서버 컴포넌트에 적용했으므로([4.2절](#42-적용한-조치)), 저장 요청은 결함 상태와 조치 뒤에 따로 보내지 않았습니다. DB에 저장된 `memo`는 하나이고, Next.js 서버가 응답하는 HTML만 다릅니다.
+
+Burp Suite의 브라우저에서 결함 상태의 수강생 명단 화면(`http://127.0.0.1:3000/courses/c4/enrollments`)을 열면 `alert` 대화상자가 표시됩니다.
+
+![결함 상태의 수강생 명단 화면: "stored XSS" 대화상자가 표시됨](images/defect-7-burp-alert-defect.png)
+
+조치 뒤의 수강생 명단 화면(`http://127.0.0.1:3001/courses/c4/enrollments`)에는 위 요청으로 만든 신청(`a966a2ea-…`)의 메모가 굵은 글자 "Question"으로만 표시되고 대화상자는 표시되지 않습니다.
+
+![수정 상태의 수강생 명단 화면: 메모가 출력된 칸에 굵은 글자 "Question"만 보임](images/defect-7-burp-roster-fix.png)
