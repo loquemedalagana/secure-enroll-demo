@@ -189,6 +189,12 @@ node k8s/verify/run.mjs     # 기준선 → 정책 적용 → 매트릭스 → H
 - CI는 브라우저를 실행하지 않으며, 결함 재현은 로컬과 CI runner 환경에서만 수행했습니다. (세부 한계: [docs/v2-defects.md](docs/v2-defects.md) 5절, [docs/v1.md](docs/v1.md))
 - 네트워크 정책 검증은 단일 노드 kind 클러스터에서 커밋 `a01429e`의 단일 웹 앱을 대상으로 수행했습니다. L3/L4(주소·포트) 수준만 검증했으며, API–DB 구간 정책, mTLS, DNS 허용 규칙, kubelet 헬스 체크, 멀티 노드 환경은 범위 밖입니다.
 
+## 역할과 AI 도구 사용
+
+- **AI 도구(Claude Code):** 애플리케이션 코드, 검증 스크립트, 진단 보고서의 초안 작성에 사용했습니다. 저장소 범위·보안 제약(더미 데이터 사용, 민감 정보·pcap 커밋 금지, GitHub Actions SHA 고정 및 `permissions: {}`)과 보고서 문체·사실 검증 기준(과장·상투어 배제, 실행 결과 일치)은 [`CLAUDE.md`](CLAUDE.md)로 명문화해 통제했습니다.
+- **직접 수행·판단:** 점검 범위와 의도된 결함 8종·검사 항목 선정, 공격 실행 및 Burp Suite 수동 재현(SQL 인젝션·IDOR 등), 수정 대안 비교와 재공격 검증, 필수 CI 검사 5개 기준 확정 및 PR 리뷰·병합은 직접 수행했습니다.
+- **커밋 표기 참고:** 커밋 히스토리 가독성을 위해 [`CLAUDE.md`](CLAUDE.md) 규칙으로 커밋 메시지 내 도구 서명은 생략하고, AI 활용 범위는 이 절에 별도로 기록합니다.
+
 ## v1
 
 단일 Next.js 앱 기반의 v1 설명은 [docs/v1.md](docs/v1.md)에, 마지막 상태는 [`v1.4` 태그](https://github.com/loquemedalagana/secure-enroll-demo/tree/v1.4)에 있습니다.
