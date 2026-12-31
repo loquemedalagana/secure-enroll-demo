@@ -5,7 +5,7 @@
 
 세미나 신청 서비스를 웹(Next.js), API(Nest.js), DB(PostgreSQL)로 분리해 구현하고, 인증·인가와 공급망·네트워크 보안을 테스트와 CI로 검증하는 포트폴리오 데모입니다.
 
-라우트마다 권한 검사를 흩뿌리는 대신 인가 판단을 `can()` 한 곳에 모아 접근통제 취약점이 재발하지 않도록 설계했습니다. 같은 원칙(기본 거부 + 명시 허용)을 네트워크 계층에도 적용해 로컬 쿠버네티스 클러스터(`k8s/`)에서 검증했습니다.
+라우트마다 권한 검사를 중복 작성하는 대신 인가 판단을 `can()` 한 곳에 모아 접근통제 취약점이 재발하지 않도록 설계했습니다. 같은 원칙(기본 거부 + 명시 허용)을 네트워크 계층에도 적용해 로컬 쿠버네티스 클러스터(`k8s/`)에서 검증했습니다.
 
 의도된 결함은 `vulnerable` 브랜치(v1)와 결함별 태그(v2)에만 남겨 두었고, `main`에는 수정된 코드만 유지합니다. 모든 계정, 데이터, 시크릿은 더미 값입니다.
 
@@ -32,7 +32,7 @@
 | 5 | 신청 취소를 `GET` 요청으로 처리 | CSRF | A01 / CWE-352 | [`v2-defect-5`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-defect-5) | [`v2-fix-5`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-fix-5) | [결함 5](docs/diagnosis/defect-5.md) |
 | 6 | 검색어를 SQL 문자열에 직접 결합 | SQL 인젝션 | A05 / CWE-89 | [`v2-defect-6`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-defect-6) | [`v2-fix-6`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-fix-6) | [결함 6](docs/diagnosis/defect-6.md) |
 | 7 | 신청 메모를 HTML sanitization 없이 출력 | 저장형 XSS | A05 / CWE-79 | [`v2-defect-7`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-defect-7) | [`v2-fix-7`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-fix-7) | [결함 7](docs/diagnosis/defect-7.md) |
-| 8 | 신청자 `userId`를 request body에서 신뢰 | IDOR | A01 / CWE-639 | [`v2-defect-8`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-defect-8) | [`v2-fix-8`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-fix-8) | [결함 8](docs/diagnosis/defect-8.md) |
+| 8 | request body의 `userId`를 검증 없이 사용 | IDOR | A01 / CWE-639 | [`v2-defect-8`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-defect-8) | [`v2-fix-8`](https://github.com/loquemedalagana/secure-enroll-demo/tree/v2-fix-8) | [결함 8](docs/diagnosis/defect-8.md) |
 
 ```bash
 git diff v2-defect-N v2-fix-N -- apps   # 결함 N 수정 내역 확인
@@ -97,8 +97,8 @@ node .github/scripts/packet-capture.mjs
 
 ## 공급망 메모
 - 초기 기준 버전(`next@14.2.24`)에 미들웨어 우회 취약점(CVE-2025-29927)이 공개되어 `14.2.25`로 상향한 뒤, 14.x 최신 패치인 `14.2.35`로 다시 업그레이드했습니다(이 저장소에는 CVE 재현 코드가 없습니다).
-- `14.2.35` 기준 전체 권고는 30건이며(2026-11-23 기준), 남은 high 이상 14건은 Next.js 15.5.x 이상 메이저 업그레이드가 필요해 `.github/audit-exceptions.json`에 권고 ID별 사유와 만료일을 적어 예외 관리합니다.
-- 예외 목록에 없는 high 이상 권고가 새로 생기거나 예외가 만료되면 CI가 실패합니다([docs/ci-hardening.md](docs/ci-hardening.md)).
+- `14.2.35` 기준 전체 보안 권고는 30건이며(2026-11-23 기준), 남은 high 이상 14건은 Next.js 15.5.x 이상 메이저 업그레이드가 필요해 `.github/audit-exceptions.json`에 권고 ID별 사유와 만료일을 적어 예외 관리합니다.
+- 예외 목록에 없는 high 이상 보안 권고가 새로 생기거나 예외가 만료되면 CI가 실패합니다([docs/ci-hardening.md](docs/ci-hardening.md)).
 
 ## 네트워크 계층 검증 (`k8s/`)
 
@@ -142,7 +142,7 @@ flowchart LR
   linkStyle 1,2,3 stroke:#cf222e,stroke-width:2px
 ```
 
-표준 `NetworkPolicy` 3장(`k8s/policies/`)으로 네임스페이스 내 모든 파드의 Ingress·Egress를 기본 거부하고, `gateway → enroll-app:3000` 경로만 허용했습니다. `enroll-app`에는 Egress 허용 규칙이 없어 외부·API 서버·`gateway`로 나가는 연결이 모두 차단됩니다. 정책 적용과 차단 기록 확인은 Cilium과 Hubble이 담당합니다.
+표준 `NetworkPolicy` 3개(`k8s/policies/`)로 네임스페이스 내 모든 파드의 Ingress·Egress를 기본 거부하고, `gateway → enroll-app:3000` 경로만 허용했습니다. `enroll-app`에는 Egress 허용 규칙이 없어 외부·API 서버·`gateway`로 나가는 연결이 모두 차단됩니다. Cilium으로 정책을 적용하고 Hubble로 차단 기록을 확인합니다.
 
 ### 실행
 docker, kind v0.33.0, kubectl, Cilium CLI v0.20.1이 필요합니다.
@@ -153,7 +153,7 @@ node k8s/verify/run.mjs     # 기준선 → 정책 적용 → 매트릭스 → H
 ```
 
 ### 검증 결과
-정책 적용 전에는 `bystander`·`outsider`에서도 관리자 API가 200을 반환하고 앱이 쿠버네티스 API 서버에 연결되지만, 정책 적용 후에는 아래와 같이 분리 차단됩니다.
+정책 적용 전에는 `bystander`·`outsider`에서도 관리자 API가 200을 반환하고 앱이 쿠버네티스 API 서버에 연결되지만, 정책 적용 후에는 아래와 같이 계층별로 차단됩니다.
 
 | 출발지 | 사용자 | 요청 | 결과 | 차단 계층 |
 |---|---|---|---|---|
@@ -183,11 +183,11 @@ node k8s/verify/run.mjs     # 기준선 → 정책 적용 → 매트릭스 → H
 
 ## 한계
 
-- 다룬 결함 8개는 대표 유형이며 전체 목록이 아닙니다(세션 고정, 로그인 시도 횟수 제한 미구현).
+- 다룬 결함 8개는 대표 유형이며 모든 취약점을 포괄하지 않습니다(세션 고정, 로그인 시도 횟수 제한 미구현).
 - 로그아웃 시 refresh token은 폐기하지만, 이미 발급된 access token은 만료(15분) 전까지 유효합니다.
 - v2는 로컬·CI 전용이며 HTTPS(구간 암호화)를 적용하지 않았습니다.
 - CI는 브라우저를 실행하지 않으며, 결함 재현은 로컬과 CI runner 환경에서만 수행했습니다. (세부 한계: [docs/v2-defects.md](docs/v2-defects.md) 5절, [docs/v1.md](docs/v1.md))
-- 네트워크 정책 검증은 단일 노드 kind 클러스터에서 커밋 `a01429e`의 단일 웹 앱을 대상으로 수행했습니다. L3/L4(주소·포트) 수준만 검증했으며, API–DB 구간 정책, mTLS, DNS 허용 규칙, kubelet 헬스 체크, 멀티 노드 환경은 범위 밖입니다.
+- 네트워크 정책 검증은 단일 노드 kind 클러스터에서 커밋 `a01429e`의 단일 웹 앱을 대상으로 수행했습니다. L3/L4(주소·포트) 수준만 검증했으며, API–DB 구간 정책, mTLS, DNS 허용 규칙, kubelet 헬스 체크, 멀티 노드 환경은 검증 범위에서 제외했습니다.
 
 ## 역할과 AI 도구 사용
 
