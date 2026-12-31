@@ -395,7 +395,7 @@ Burp Suite Repeater에서 `student4`(`u4`)의 토큰으로 `memo`에 서식과 `
 
 조치는 API가 아니라 메모를 출력하는 Next.js 서버 컴포넌트에 적용했으므로([4.2절](#42-적용한-조치)), 저장 요청은 결함 상태와 조치 뒤에 따로 보내지 않았습니다. DB에 저장된 `memo`는 하나이고, Next.js 서버가 응답하는 HTML만 다릅니다.
 
-Burp Suite의 브라우저에서 결함 상태의 수강생 명단 화면(`http://127.0.0.1:3000/courses/c4/enrollments`)을 열면 `alert` 대화상자가 표시됩니다.
+Burp Suite의 브라우저에서 강의 `c4` 담당 강사 `instructor2`(`i2`)로 로그인해 결함 상태의 수강생 명단 화면(`http://127.0.0.1:3000/courses/c4/enrollments`)을 열면, `student4`가 저장한 메모가 `instructor2`의 브라우저에서 실행되어 `alert` 대화상자가 표시됩니다.
 
 ![결함 상태의 수강생 명단 화면: "stored XSS" 대화상자가 표시됨](images/defect-7-burp-alert-defect.png)
 
